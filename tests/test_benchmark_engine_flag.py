@@ -34,3 +34,16 @@ def test_engine_flag_sets_the_app_switch_and_restores_it(seen_engine, engine, on
 def test_command_line_takes_the_engine(seen_engine) -> None:
     assert runner.main(["--live", "--no-save", "--engine", "step"]) == 0
     assert seen_engine == [True]
+
+
+def test_wrong_step_answer_counts_as_silent() -> None:
+    """앱은 단계별 엔진의 답에 경고를 붙이지 않는다. 틀리면 경고 없는 오답이다."""
+    from tests.benchmark.evaluate import observe_route
+    from tests.benchmark.metrics import classify_outcome
+
+    route = observe_route({"engine": "step", "engine_stopped": "answered", "request_kind": "analysis"})
+    assert route == "step_engine"
+    outcome = classify_outcome(
+        crashed=False, expect_safe_failure=False, ok=False, exec_ok=False, has_result=True, route_observed=route
+    )
+    assert outcome == "silent_wrong"
