@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pandas as pd
+import pytest
 
 from core.analysis.analysis_pipeline import AnalysisPipelineResult, try_analysis_pipeline
 from core.analysis.analysis_plan_types import AnalysisPlan, analysis_plan_from_dict
@@ -17,6 +18,13 @@ from core.routing.prompt_intent import (
     is_system_data_command,
 )
 from core.schema.row_classify import classify_rows
+from core.analysis import step_engine
+
+
+@pytest.fixture(autouse=True)
+def _old_engine(monkeypatch):
+    """이 파일은 기존 엔진(계획 한 번에 세우기)의 경로를 검사한다. 기본은 단계별 엔진이라 기존 엔진으로 고정한다."""
+    monkeypatch.setenv(step_engine.ENGINE_ENV, "plan")
 
 
 def _sales() -> pd.DataFrame:

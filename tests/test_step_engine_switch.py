@@ -1,4 +1,4 @@
-"""앱 스위치: EXCEL_ANALYZER_ENGINE=step 이면 분석 질문을 단계별 엔진이 맡는다. 가짜 모델로 확인한다."""
+"""앱 스위치: 분석 질문은 기본으로 단계별 엔진이 맡고, EXCEL_ANALYZER_ENGINE=plan 이면 기존 엔진이 맡는다. 가짜 모델로 확인한다."""
 
 from __future__ import annotations
 
@@ -32,8 +32,13 @@ def _analyze(prompt: str = "부서별 합계"):
     return analyzer.run_analysis(DF, prompt, base_url="http://x", model="m")
 
 
-def test_switch_off_by_default(monkeypatch) -> None:
+def test_step_engine_is_the_default(monkeypatch) -> None:
     monkeypatch.delenv(step_engine.ENGINE_ENV, raising=False)
+    assert step_engine.enabled()
+
+
+def test_plan_turns_back_to_the_old_engine(monkeypatch) -> None:
+    monkeypatch.setenv(step_engine.ENGINE_ENV, "plan")
     assert not step_engine.enabled()
 
 

@@ -252,8 +252,8 @@ NOT_FOUND_REPLY = "단계 한도 안에 답을 찾지 못했습니다. 질문을
 
 
 def enabled() -> bool:
-    """EXCEL_ANALYZER_ENGINE=step 이면 분석 질문을 이 엔진이 맡는다. 기본은 기존 엔진."""
-    return os.environ.get(ENGINE_ENV, "").strip().lower() == "step"
+    """분석 질문은 기본으로 이 엔진이 맡는다. EXCEL_ANALYZER_ENGINE=plan 이면 기존 엔진(계획 한 번에 세우기)."""
+    return os.environ.get(ENGINE_ENV, "").strip().lower() != "plan"
 
 
 def answer_for_app(
