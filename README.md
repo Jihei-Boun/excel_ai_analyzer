@@ -46,6 +46,8 @@ Excel AI Analyzer는 이 작업을 **질문 한 줄**로 대신하는 것을 목
 
 ## 동작 방식
 
+분석 질문은 기본으로 **단계별 엔진**(`core/analysis/step_engine.py`)이 답합니다. LLM이 표를 보면서 한 단계씩 pandas 코드를 쓰고, 코드는 운영체제 한도가 걸린 별도 프로세스(`core/analysis/sandbox.py`)에서 실행됩니다. LLM은 매 단계의 결과 표나 오류를 보고 다음 단계를 정하며, 질문이 애매하거나 필요한 자료가 표에 없으면 답 대신 되물을 수 있습니다. 아래 그림과 설명은 `EXCEL_ANALYZER_ENGINE=plan`으로 켜는 **기존 엔진**(계획을 한 번에 세워 실행)입니다.
+
 ```mermaid
 flowchart TD
     A[엑셀 업로드] --> B[정규화 · 행 종류 구분<br/>상세 / 소계 / 합계 / 하단 메모]
@@ -143,6 +145,7 @@ STREAMLIT_PORT=8503 ./run.sh   # 다른 포트로 실행
 | 변수 | 기본값 | 설명 |
 | --- | --- | --- |
 | `STREAMLIT_PORT` | `8502` | `run.sh` 실행 포트 |
+| `EXCEL_ANALYZER_ENGINE` | (단계별 엔진) | `plan`이면 분석 질문을 기존 엔진(계획 한 번에 세우기)이 맡음 |
 | `EXCEL_ANALYZER_STRUCTURE_MODEL` | `qwen2.5-coder:32b` | 표 구조를 판단할 모델 |
 | `EXCEL_ANALYZER_OLLAMA_URL` | `http://localhost:11434` | 표 구조 판단에 쓸 Ollama 주소 |
 | `EXCEL_ANALYZER_DISABLE_INTERPRET` | (꺼짐) | `1`이면 결과 해석 문장 생성을 끔 |

@@ -10,6 +10,13 @@ import pytest
 from core.analysis import analyzer as analyzer_mod
 from core.application import analyze_excel
 from tests.application_support import base_request, write_table
+from core.analysis import step_engine
+
+
+@pytest.fixture(autouse=True)
+def _old_engine(monkeypatch):
+    """이 파일은 기존 엔진(계획 한 번에 세우기)의 경로를 검사한다. 기본은 단계별 엔진이라 기존 엔진으로 고정한다."""
+    monkeypatch.setenv(step_engine.ENGINE_ENV, "plan")
 
 
 def _budget() -> pd.DataFrame:

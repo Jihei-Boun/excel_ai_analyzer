@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pandas as pd
+import pytest
 
 from core.aggregates import (
     build_context_aggregate_table,
@@ -31,6 +32,13 @@ from core.filter.value_filter import (
     is_metric_aggregate_request,
     resolve_filter_source,
 )
+from core.analysis import step_engine
+
+
+@pytest.fixture(autouse=True)
+def _old_engine(monkeypatch):
+    """이 파일은 기존 엔진(계획 한 번에 세우기)의 경로를 검사한다. 기본은 단계별 엔진이라 기존 엔진으로 고정한다."""
+    monkeypatch.setenv(step_engine.ENGINE_ENV, "plan")
 
 
 def _sample_df() -> pd.DataFrame:
