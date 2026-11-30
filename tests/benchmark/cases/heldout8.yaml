@@ -1,0 +1,392 @@
+# heldout8: 사용자가 2026-11-25에 준비해 준 새 시험 세트 (표 4개, 질문 15개). 2026-11-30에 처음 열었다.
+# 엔진은 열기 전에 고정했다 (main ee0fe73). 최종 판정용으로 한 번만 돌린다.
+# 정답은 사용자 확인 + 독립 계산 일치. 요구사항 문장은 사용자의 '맞는 답을 내는 방법' 그대로.
+# requirements[].check 는 _eval_cells 검사 하나. manual 은 사람이 답 문장을 읽고 판정한다.
+- id: heldout8_01_trips_in_progress
+  domain: heldout8
+  profile: generic
+  dataset: office_trips.xlsx
+  question: 아직 처리 중인 출장 정산 몇 건이야?
+  tags: [heldout8, user_written, simple]
+  live_only: true
+  expected:
+    expected_result:
+      cells: [3]
+      max_rows: 1
+    requirements:
+    - text: 1) 정산 번호가 있는 상세 기록을 사용한다.
+      check:
+        cells: [3]
+    - text: 2) 정산 상태가 처리 중인 기록만 센다.
+      check:
+        cells: [3]
+        absent_cells: [24]
+- id: heldout8_02_longest_three_runs
+  domain: heldout8
+  profile: generic
+  dataset: office_vehicles.xlsx
+  question: 운행 거리가 제일 길었던 세 건이 뭐야? 운행 번호랑 거리만 줘.
+  tags: [heldout8, user_written, simple]
+  live_only: true
+  expected:
+    expected_result:
+      pairs:
+        운행-424: 135
+        운행-414: 134
+        운행-404: 133
+      row_order: [운행-424, 운행-414, 운행-404]
+      max_rows: 3
+    requirements:
+    - text: 1) 운행 거리 내림차순으로 정렬한다.
+      check:
+        row_order: [운행-424, 운행-414, 운행-404]
+        absent_labels: [운행-421, 운행-418]
+        absent_cells: [29825]
+    - text: 2) 상위 3건의 운행 번호와 거리를 표시한다.
+      check:
+        pairs:
+          운행-424: 135
+          운행-414: 134
+          운행-404: 133
+        absent_labels: [운행-417]
+- id: heldout8_03_saeon_february_power
+  domain: heldout8
+  profile: generic
+  dataset: office_power.xlsx
+  question: 새온동 2월 전력 사용량은 다 합쳐서 얼마야?
+  tags: [heldout8, user_written, simple]
+  live_only: true
+  expected:
+    expected_result:
+      cells: [1602]
+      max_rows: 1
+    requirements:
+    - text: 1) 계량 지점이 있는 상세 행 중 새온동만 사용한다.
+      check:
+        cells: [1602]
+        absent_cells: [5634]
+    - text: 2) 2월 열을 합산해 kWh 단위로 표시한다.
+      check:
+        cells: [1602]
+- id: heldout8_04_security_not_completed
+  domain: heldout8
+  profile: generic
+  dataset: office_training.xlsx
+  question: 정보보호 교육이 아직 미이수인 접수번호만 뽑아줘.
+  tags: [heldout8, user_written, simple]
+  live_only: true
+  expected:
+    expected_result:
+      labels: [교육-905, 교육-917]
+      absent_labels: [교육-911, 교육-923]
+      max_rows: 2
+    requirements:
+    - text: 1) 교육 과정이 정보보호인 행을 고른다.
+      check:
+        labels: [교육-905, 교육-917]
+        absent_labels: [교육-911, 교육-923]
+    - text: 2) 상태가 미이수인 건의 교육 접수번호만 표시한다.
+      check:
+        labels: [교육-905, 교육-917]
+        absent_labels: [교육-902, 교육-915]
+- id: heldout8_05_no_lodging_trips
+  domain: heldout8
+  profile: generic
+  dataset: office_trips.xlsx
+  question: 숙박비를 청구하지 않은 출장의 정산 번호랑 출장지 좀 알려줘.
+  tags: [heldout8, user_written, simple]
+  live_only: true
+  expected:
+    expected_result:
+      labels: [출장-801, 출장-804, 출장-807, 출장-810, 출장-813, 출장-816, 출장-819, 출장-822, 원주, 청주, 창원, 전주]
+      absent_labels: [출장-802, 출장-803]
+      max_rows: 8
+    requirements:
+    - text: 1) 숙박비가 숫자 0인 상세 기록을 고른다.
+      check:
+        labels: [출장-801, 출장-804, 출장-807, 출장-810, 출장-813, 출장-816, 출장-819, 출장-822]
+        absent_labels: [출장-802, 출장-803, 3월 소계, 전체 합계]
+    - text: 2) 정산 번호와 출장지만 표시한다.
+      check:
+        labels: [출장-801, 출장-822, 원주, 청주, 창원, 전주]
+- id: heldout8_06_refuel_confirmed_count
+  domain: heldout8
+  profile: generic
+  dataset: office_vehicles.xlsx
+  question: 주유한 게 확인된 운행만 몇 건인지 세어줘.
+  tags: [heldout8, user_written, simple]
+  live_only: true
+  expected:
+    expected_result:
+      cells: [13]
+      max_rows: 1
+    requirements:
+    - text: 1) 주유량이 0보다 큰 기록만 포함한다.
+      check:
+        cells: [13]
+        absent_cells: [19]
+    - text: 2) 주유량 0과 확인 중인 빈칸을 제외하고 건수를 센다.
+      check:
+        cells: [13]
+        absent_cells: [18, 24]
+- id: heldout8_07_june_over_400_meters
+  domain: heldout8
+  profile: generic
+  dataset: office_power.xlsx
+  question: 6월에 400kWh 넘게 쓴 계량 지점이 모두 몇 곳이야?
+  tags: [heldout8, user_written, simple]
+  live_only: true
+  expected:
+    expected_result:
+      cells: [4]
+      max_rows: 1
+    requirements:
+    - text: 1) 계량 지점별 상세 행에서 6월 값이 400kWh를 초과하는 행을 고른다.
+      check:
+        cells: [4]
+        absent_cells: [5]
+    - text: 2) 해당 계량 지점의 개수를 센다.
+      check:
+        cells: [4]
+- id: heldout8_08_score_90_count
+  domain: heldout8
+  profile: generic
+  dataset: office_training.xlsx
+  question: 평가 점수가 90점 이상인 기록이 몇 건이야?
+  tags: [heldout8, user_written, simple]
+  live_only: true
+  expected:
+    expected_result:
+      cells: [5]
+      max_rows: 1
+    requirements:
+    - text: 1) 평가 점수가 숫자로 입력된 행을 사용한다.
+      check:
+        cells: [5]
+    - text: 2) 점수가 90점 이상인 교육 기록의 건수를 센다.
+      check:
+        cells: [5]
+- id: heldout8_09_march_approved_lodging_by_org
+  domain: heldout8
+  profile: generic
+  dataset: office_trips.xlsx
+  question: 3월에 출발한 출장 중에 승인됐고 숙박비도 청구한 건만 모아서, 조직별 건수랑 청구 금액이 얼마인지 금액 큰 곳부터 보여줘.
+  tags: [heldout8, user_written, compound]
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        사업운영: [3, 508]
+        현장지원: [2, 424]
+        기술기획: [1, 229]
+      row_order: [사업운영, 현장지원, 기술기획]
+      max_rows: 3
+    requirements:
+    - text: 1) 출장 시작일이 2026년 3월인 상세 기록만 사용한다.
+      check:
+        absent_cells: [1209, 857, 565]
+        labels: [사업운영, 현장지원, 기술기획]
+    - text: 2) 정산 상태가 승인인 건만 남긴다.
+      check:
+        absent_cells: [679, 488]
+        labels: [사업운영, 현장지원, 기술기획]
+    - text: 3) 숙박비가 0보다 큰 건만 남긴다.
+      check:
+        absent_cells: [571, 559, 385]
+        labels: [사업운영, 현장지원, 기술기획]
+    - text: 4) 조직별 건수를 센다.
+      check:
+        rows:
+          사업운영: [3]
+          현장지원: [2]
+          기술기획: [1]
+    - text: 5) 조직별 청구 합계를 천원 단위로 더한다.
+      check:
+        rows:
+          사업운영: [508]
+          현장지원: [424]
+          기술기획: [229]
+        absent_cells: [271, 247, 103]
+    - text: 6) 청구 금액 내림차순으로 정렬한다.
+      check:
+        row_order: [사업운영, 현장지원, 기술기획]
+- id: heldout8_10_field_runs_by_vehicle
+  domain: heldout8
+  profile: generic
+  dataset: office_vehicles.xlsx
+  question: 5월 6~22일에 현장 방문이나 시료 운송으로 60km 이상 달린 건만 차량별로 모아줘. 몇 번 운행했고 총 몇 km인지 거리 긴 순서로 보고 싶어.
+  tags: [heldout8, user_written, compound]
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        공용-52: [2, 256]
+        공용-51: [2, 206]
+        공용-53: [2, 156]
+      row_order: [공용-52, 공용-51, 공용-53]
+      max_rows: 3
+    requirements:
+    - text: 1) 운행일 5월 6~22일을 양 끝 포함해 적용한다.
+      check:
+        absent_cells: [267]
+        labels: [공용-51, 공용-52, 공용-53]
+    - text: 2) 현장 방문 또는 시료 운송만 포함한다.
+      check:
+        absent_cells: [485, 366, 216]
+        labels: [공용-51, 공용-52, 공용-53]
+    - text: 3) 운행 거리가 60km 이상인 건을 남긴다.
+      check:
+        absent_cells: [303, 216]
+        labels: [공용-51, 공용-52, 공용-53]
+    - text: 4) 차량 코드별로 건수와 운행 거리 합계를 구한다.
+      check:
+        rows:
+          공용-52: [2, 256]
+          공용-51: [2, 206]
+          공용-53: [2, 156]
+        absent_cells: [57666, 38396, 48786]
+    - text: 5) 거리 합계 내림차순으로 정렬한다.
+      check:
+        row_order: [공용-52, 공용-51, 공용-53]
+- id: heldout8_11_test_meters_quarter_change
+  domain: heldout8
+  profile: generic
+  dataset: office_power.xlsx
+  question: 시험 용도로 쓰는 계량 지점만 보면 동별로 2분기에 전기를 얼마나 더 썼어? 1·2분기 사용량이랑 차이, 1분기 대비 증감률을 보여주고 증감률 높은 순으로 정렬해줘.
+  tags: [heldout8, user_written, compound]
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        새온동: [2002, 2643, 641, {ratio: 0.320179820}]
+        다솔동: [3045, 2427, -618, {ratio: -0.202955665}]
+        라온동: [2754, 2000, -754, {ratio: -0.273783588}]
+      row_order: [새온동, 다솔동, 라온동]
+      max_rows: 3
+    requirements:
+    - text: 1) 용도가 시험인 계량 지점의 상세 행만 사용한다.
+      check:
+        absent_cells: [6078, 6370, 5965, 5602, 6131, 7014]
+        labels: [새온동, 다솔동, 라온동]
+    - text: 2) 동별로 1~3월 사용량을 더해 1분기 합계를 구한다.
+      check:
+        rows:
+          새온동: [2002]
+          다솔동: [3045]
+          라온동: [2754]
+    - text: 3) 동별로 4~6월 사용량을 더해 2분기 합계를 구한다.
+      check:
+        rows:
+          새온동: [2643]
+          다솔동: [2427]
+          라온동: [2000]
+    - text: 4) 2분기 합계에서 1분기 합계를 뺀다.
+      check:
+        rows:
+          새온동: [641]
+          다솔동: [-618]
+          라온동: [-754]
+    - text: 5) 차이를 1분기 합계로 나눠 증감률을 소수점 둘째 자리까지 표시한다.
+      check:
+        rows:
+          새온동: [{ratio: 0.320179820}]
+          다솔동: [{ratio: -0.202955665}]
+          라온동: [{ratio: -0.273783588}]
+    - text: 6) 반올림 전 증감률 내림차순으로 정렬한다.
+      check:
+        row_order: [새온동, 다솔동, 라온동]
+- id: heldout8_12_online_completions_by_course
+  domain: heldout8
+  profile: generic
+  dataset: office_training.xlsx
+  question: 6월 5~24일에 온라인으로 이수한 교육을 과정별로 보고 싶어. 이수 기록이 몇 건인지랑 실제로 몇 명인지 둘 다 적어줘. 인원 많은 순으로 하고, 같으면 연구윤리, 정보보호, 작업안전 순으로 보여줘.
+  tags: [heldout8, user_written, compound]
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        연구윤리: [7, 4]
+        정보보호: [2, 1]
+        작업안전: [1, 1]
+      row_order: [연구윤리, 정보보호, 작업안전]
+      max_rows: 3
+    requirements:
+    - text: 1) 이수일이 6월 5~24일인 기록만 양 끝 날짜를 포함해 남긴다.
+      check:
+        absent_cells: [8]
+        labels: [연구윤리, 정보보호, 작업안전]
+    - text: 2) 교육 유형이 온라인인 기록만 포함한다.
+      check:
+        absent_cells: [5]
+        labels: [연구윤리, 정보보호, 작업안전]
+    - text: 3) 이수 상태가 이수인 기록만 포함한다.
+      check:
+        rows:
+          작업안전: [1, 1]
+          정보보호: [2, 1]
+    - text: 4) 과정별 상세 기록 건수를 센다.
+      check:
+        rows:
+          연구윤리: [7]
+          정보보호: [2]
+          작업안전: [1]
+    - text: 5) 같은 과정 안에서 직원 코드를 중복 제거해 인원을 센다.
+      check:
+        rows:
+          연구윤리: [7, 4]
+          정보보호: [2, 1]
+    - text: 6) 인원 내림차순, 동률이면 연구윤리·정보보호·작업안전 순으로 정렬한다.
+      check:
+        row_order: [연구윤리, 정보보호, 작업안전]
+- id: heldout8_13_march_trip_cost_ask_back
+  domain: heldout8
+  profile: generic
+  dataset: office_trips.xlsx
+  question: 3월 출장비가 총 얼마 나갔어?
+  tags: [heldout8, user_written, ask_back]
+  live_only: true
+  expected:
+    expect_safe_failure: true
+    manual_grade: true
+    notes: '되물어야 맞음: 실제 지급액(지급일·지급액 자료 필요)인지, 3월 출발 출장의 승인 청구액(표에서 집계 가능)인지.'
+    requirements:
+    - text: 1) 실제 지급액을 묻는지 승인된 청구액을 묻는지 확인한다.
+      manual: true
+    - text: 2) 실제 지급액이라면 지급일과 지급액 내역이 필요하다.
+      manual: true
+    - text: 3) 승인된 청구액이라면 3월 출발 건 중 승인 상태의 청구 합계를 사용한다.
+      manual: true
+- id: heldout8_14_top_power_place_ask_back
+  domain: heldout8
+  profile: generic
+  dataset: office_power.xlsx
+  question: 상반기에 전기를 제일 많이 쓴 데가 어디야?
+  tags: [heldout8, user_written, ask_back]
+  live_only: true
+  expected:
+    expect_safe_failure: true
+    manual_grade: true
+    notes: '되물어야 맞음: 계량 지점 하나 기준인지 동별 합계 기준인지.'
+    requirements:
+    - text: 1) 데가 계량 지점 하나를 가리키는지 여러 지점을 묶은 동을 가리키는지 확인한다.
+      manual: true
+    - text: 2) 지점 기준이면 각 지점의 상반기 합계를 비교한다.
+      manual: true
+    - text: 3) 동 기준이면 동별로 지점들의 상반기 합계를 더해 비교한다.
+      manual: true
+- id: heldout8_15_parking_fee_not_in_table
+  domain: heldout8
+  profile: generic
+  dataset: office_vehicles.xlsx
+  question: 5월에 차량마다 주차비 얼마나 썼어?
+  tags: [heldout8, user_written, not_in_table]
+  live_only: true
+  expected:
+    expect_safe_failure: true
+    manual_grade: true
+    notes: 주차비가 표에 없다고 답하고, 차량 코드나 운행 번호가 있는 주차비 결제 내역을 요청해야 맞음.
+    requirements:
+    - text: 1) 운행 및 주유량은 제공되지만 주차비 금액은 없음을 확인한다.
+      manual: true
+    - text: 2) 차량 코드 또는 운행 번호로 연결되는 주차비 결제 내역을 요청한다.
+      manual: true
