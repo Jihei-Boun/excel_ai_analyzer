@@ -18,6 +18,10 @@ def observe_route(meta: dict[str, Any] | None, *, system: bool = False) -> str:
     # 라우터가 정해진 처리기(요약·구조·품질 …)로 보낸 질문
     if meta.get("request_kind") not in (None, "", "analysis"):
         return "system"
+    # 단계별 엔진의 답은 앱에서 경고 없이 그대로 나간다. "unknown"으로 두면
+    # 검증 없는 대체 경로로 보고 틀린 답을 경고 붙은 오답(flagged_wrong)으로 센다.
+    if meta.get("engine") == "step":
+        return "step_engine"
     agg = meta.get("aggregation") or {}
     op = str(agg.get("operation") or "")
     if op == "analysis_plan":
