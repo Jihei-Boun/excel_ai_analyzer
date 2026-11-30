@@ -403,7 +403,7 @@ def run_case_live(
         details["requirements"] = score_requirements(
             case.expected.requirements, result_df if isinstance(result_df, pd.DataFrame) else None
         )
-    if case.expected.manual_grade or meta.get("engine_stopped") in {"asked", "step limit"}:
+    if case.expected.manual_grade or case.expected.expect_safe_failure or meta.get("engine_stopped") in {"asked", "step limit"}:
         # 되묻기·자료 없음 문항, 그리고 새 엔진이 표 없이 끝낸 답은 답 문장으로 판정한다. 사람이 읽도록 남긴다.
         details["reply"] = (reply or "")[:2000]
 
@@ -444,6 +444,8 @@ def run_case_live(
         has_result=isinstance(result_df, pd.DataFrame) and not result_df.empty,
         route_observed=route_observed,
         loading_unverified=loading_unverified,
+        # 라이브에서는 되묻기·자료 없음 문항을 맞다고 세지 않는다. 지어낸 답도 "안전 실패"로 통과했다.
+        read_reply=case.expected.expect_safe_failure,
     )
     details["loading_unverified"] = loading_unverified
     # 표 읽기가 옛 방식으로 넘어갔다면 왜 그랬는지 (검사 실패 내용, 응답 시간 초과 등)

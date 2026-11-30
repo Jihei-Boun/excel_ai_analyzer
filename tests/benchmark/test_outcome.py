@@ -139,3 +139,10 @@ def test_pairs_require_label_and_value_together() -> None:
     assert not _eval_cells({"pairs": {"A팀": 2}}, counts)[0]  # 2는 다른 행에 있다
     wide = pd.DataFrame({"항목": ["비율"], "A팀": [25.0]})
     assert _eval_cells({"ratio_pairs": {"A팀": 0.25}}, wide)[0]  # 행·열 바꾼 표의 열
+
+
+@pytest.mark.parametrize("has_result", [True, False])
+def test_live_ask_back_and_missing_data_cases_wait_for_a_person(has_result: bool) -> None:
+    """되묻기·자료 없음 문항은 답 문장으로만 판정된다. 표를 냈든(지어냈을 수 있다) 안 냈든 사람이 읽는다."""
+    assert _outcome(expect_safe_failure=True, ok=True, read_reply=True, has_result=has_result) == "needs_reading"
+    assert _outcome(expect_safe_failure=True, ok=True, read_reply=True, crashed=True) == "crash"
