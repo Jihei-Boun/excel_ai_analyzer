@@ -56,7 +56,7 @@ class CaseResult:
     semantic_warning: bool = False
     details: dict[str, Any] = field(default_factory=dict)
     error: str | None = None
-    # correct | honest_failure | flagged_wrong | silent_wrong | crash (see classify_outcome)
+    # correct | honest_failure | flagged_wrong | silent_wrong | crash | needs_reading (see classify_outcome)
     outcome: str = ""
 
     def to_dict(self) -> dict[str, Any]:
@@ -64,7 +64,7 @@ class CaseResult:
         return d
 
 
-OUTCOMES = ("correct", "honest_failure", "flagged_wrong", "silent_wrong", "crash")
+OUTCOMES = ("correct", "honest_failure", "flagged_wrong", "silent_wrong", "crash", "needs_reading")
 
 # 계획 검증을 거치지 않는 경로. headless 응답에서 unverified_fallback 경고가 붙는다.
 _UNVERIFIED_ROUTES = frozenset({"legacy_fallback", "pandasai", "retrieval", "unknown"})
@@ -79,6 +79,7 @@ def classify_outcome(
     has_result: bool,
     route_observed: str | None,
     loading_unverified: bool = False,
+    read_reply: bool = False,
 ) -> str:
     """사용자 입장에서 본 결과 분류.
 
@@ -87,9 +88,13 @@ def classify_outcome(
     - flagged_wrong: 틀렸지만 사용자에게 경고가 붙는다. 검증 없는 대체 경로 결과이거나,
       표 구조를 확인하지 못해 기본 방식으로 읽었다는 경고(loading_unverified)가 있다.
     - silent_wrong: 틀렸는데 경고 없이 검증된 분석 계획 결과로 나간다. 가장 위험하다.
+    - needs_reading: 되묻기·자료 없음 문항(read_reply). 맞는지는 답 문장에 달려 있어
+      코드가 판정하지 않는다. 사람이 details.reply 를 읽고 판정한다.
     """
     if crashed:
         return "crash"
+    if read_reply:
+        return "needs_reading"
     if expect_safe_failure:
         return "correct" if ok else "silent_wrong"
     correct = exec_ok if exec_ok is not None else ok
