@@ -169,6 +169,28 @@ def _fd_alive(fd: int) -> bool:
     return True
 
 
+def _short(value: Any) -> str:
+    text = repr(value).replace("\n", " ")
+    return text if len(text) <= 60 else text[:57] + "..."
+
+
+def _result_report(scope: dict[str, Any]) -> str:
+    """result가 표가 아닐 때 사실만 알린다: result에 무엇이 들어 있는지, 코드가 새로 만든 변수는 무엇인지."""
+    if scope.get("result") is None:
+        head = "`result` was not set, so this step produced no table."
+    else:
+        value = scope["result"]
+        head = f"`result` is of type {type(value).__name__} ({_short(value)}), not a DataFrame."
+    made = [
+        f"{name} = {type(value).__name__} {_short(value)}"
+        for name, value in scope.items()
+        if name not in _START_NAMES and name != "result" and not name.startswith("__")
+    ]
+    if made:
+        head += " Variables the code created: " + "; ".join(made[-5:])
+    return head
+
+
 def _child(conn: Any, code: str, tables: dict[str, pd.DataFrame], cpu_seconds: int) -> None:
     # 한도를 걸기 전에 오류 보고에 쓸 모듈을 미리 읽어 둔다 (한도 뒤에는 파일을 못 연다).
     traceback.format_exception_only(ValueError, ValueError("warm up"))
@@ -184,7 +206,7 @@ def _child(conn: Any, code: str, tables: dict[str, pd.DataFrame], cpu_seconds: i
         if isinstance(result, pd.Series):
             result = result.to_frame()
         if not isinstance(result, pd.DataFrame):
-            raise ValueError("`result` must be a DataFrame")
+            raise ValueError(_result_report(scope))
         conn.send_bytes(b"ok" + encode_frame(result))
     except BaseException as exc:  # noqa: BLE001
         line = None

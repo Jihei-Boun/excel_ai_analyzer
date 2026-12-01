@@ -135,3 +135,18 @@ def test_blocked_file_access_says_why() -> None:
     with pytest.raises(sandbox.CodeError) as err:
         sandbox.run_code("open('/etc/hostname')", TABLES)
     assert sandbox.CLOSED_NOTE in str(err.value)
+
+
+def test_missing_result_says_so_and_names_what_the_code_made() -> None:
+    """result를 비워 두면 '표가 아니다'가 아니라 비어 있다는 사실과 새 변수를 알린다."""
+    with pytest.raises(sandbox.CodeError) as err:
+        sandbox.run_code("등록_수 = len(tables['표'])", TABLES)
+    message = str(err.value)
+    assert "`result` was not set" in message
+    assert "등록_수 = int" in message
+
+
+def test_result_that_is_not_a_table_says_what_it_is() -> None:
+    with pytest.raises(sandbox.CodeError) as err:
+        sandbox.run_code("result = 4", TABLES)
+    assert "`result` is of type int (4), not a DataFrame" in str(err.value)
