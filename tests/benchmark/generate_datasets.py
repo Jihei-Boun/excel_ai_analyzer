@@ -283,6 +283,10 @@ from tests.benchmark.heldout8 import WRITERS as _HELDOUT8_WRITERS  # noqa: E402
 
 DATASETS.update(_HELDOUT8_WRITERS)
 
+from tests.benchmark.heldout9 import WRITERS as _HELDOUT9_WRITERS  # noqa: E402
+
+DATASETS.update(_HELDOUT9_WRITERS)
+
 
 def ensure_datasets(datasets_dir: Path | None = None, *, force: bool = False) -> dict[str, Path]:
     root = datasets_dir or DATASETS_DIR

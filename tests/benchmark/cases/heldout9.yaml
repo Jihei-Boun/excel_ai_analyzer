@@ -1,0 +1,616 @@
+# heldout9: 사용자가 2026-12-01에 준비해 준 새 시험 세트 (표 4개, 질문 18개). 2026-12-01에 처음 열었다.
+# 엔진은 열기 전에 고정했다 (main c3d2cc0). 최종 판정용으로 한 번만 돌린다.
+# 정답은 사용자 확인 + 독립 계산 일치. 요구사항 문장은 사용자의 '맞는 답을 내는 방법' 그대로.
+# requirements[].check 는 _eval_cells 검사 하나. manual 은 사람이 답 문장을 읽고 판정한다.
+# 6번 비율은 ratio_cells(숫자 칸)로 본다. "44.44%" 같은 글자로 낸 답은 사람이 다시 본다.
+- id: heldout9_01_garam_loan_count
+  domain: heldout9
+  profile: generic
+  dataset: office_library_loans.xlsx
+  question: 가람관에서 빌린 기록이 몇 건이야?
+  tags:
+  - heldout9
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      cells:
+      - 9
+      max_rows: 1
+    requirements:
+    - text: 1) 대출처가 가람관인 대출 기록 수를 센다.
+      check:
+        cells:
+        - 9
+        absent_cells:
+        - 6
+- id: heldout9_02_europe_filings_by_month
+  domain: heldout9
+  profile: generic
+  dataset: office_patents.xlsx
+  question: 유럽 출원은 8월이랑 9월에 각각 몇 건이었어?
+  tags:
+  - heldout9
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      cells:
+      - 4
+      min_rows: 2
+      max_rows: 2
+      absent_cells:
+      - 2
+      - 12
+    requirements:
+    - text: 1) 권역이 유럽인 출원만 사용한다.
+      check:
+        cells:
+        - 4
+        absent_cells:
+        - 12
+    - text: 2) 출원일의 월별로 건수를 센다.
+      check:
+        cells:
+        - 4
+        min_rows: 2
+        absent_cells:
+        - 2
+- id: heldout9_03_paper_mean_net
+  domain: heldout9
+  profile: generic
+  dataset: office_waste.xlsx
+  question: 폐지 순중량 평균이 몇 kg야?
+  tags:
+  - heldout9
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      cells:
+      - 41.75
+      max_rows: 1
+    requirements:
+    - text: 1) 폐지 상세 기록만 사용한다.
+      check:
+        cells:
+        - 41.75
+    - text: 2) 반출 건별 순중량의 산술평균을 kg으로 표시한다.
+      check:
+        cells:
+        - 41.75
+        absent_cells:
+        - 49.75
+- id: heldout9_04_veg_reserved_completed
+  domain: heldout9
+  profile: generic
+  dataset: office_cafeteria.xlsx
+  question: 채식 예약 건수는 실제 운영 끝난 날만 합치면 몇 식이야?
+  tags:
+  - heldout9
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      cells:
+      - 527
+      max_rows: 1
+    requirements:
+    - text: 1) 채식이고 운영 완료인 행만 선택한다.
+      check:
+        cells:
+        - 527
+        absent_cells:
+        - 721
+        - 873
+    - text: 2) 예약 열을 합산한다.
+      check:
+        cells:
+        - 527
+        absent_cells:
+        - 493
+- id: heldout9_05_late_returns_by_kind
+  domain: heldout9
+  profile: generic
+  dataset: office_library_loans.xlsx
+  question: 기한 넘겨서 반납한 자료는 분류별로 몇 건이야?
+  tags:
+  - heldout9
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        기술서:
+        - 2
+        정기간행물:
+        - 4
+        사내 간행물:
+        - 3
+      max_rows: 3
+    requirements:
+    - text: 1) 실제 반납일이 있고 반납기한보다 늦은 기록을 선택한다.
+      check:
+        rows:
+          기술서:
+          - 2
+          정기간행물:
+          - 4
+          사내 간행물:
+          - 3
+        absent_cells:
+        - 6
+        - 7
+    - text: 2) 자료 분류마다 기록 수를 센다.
+      check:
+        rows:
+          기술서:
+          - 2
+          정기간행물:
+          - 4
+          사내 간행물:
+          - 3
+- id: heldout9_06_metrology_registered_rate
+  domain: heldout9
+  profile: generic
+  dataset: office_patents.xlsx
+  question: 계측 분야 출원에 등록 상태가 몇 퍼센트야?
+  tags:
+  - heldout9
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      ratio_cells:
+      - 0.444444
+      max_rows: 1
+    requirements:
+    - text: 1) 분자는 계측 분야 등록 건수다.
+      check:
+        ratio_cells:
+        - 0.444444
+    - text: 2) 분모는 상태와 관계없이 계측 분야 전체 출원 건수다.
+      check:
+        ratio_cells:
+        - 0.444444
+        absent_cells:
+        - 0.6667
+        - 66.67
+- id: heldout9_07_maru_glass_net
+  domain: heldout9
+  profile: generic
+  dataset: office_waste.xlsx
+  question: 마루관에서 나온 유리는 순중량이 다 합쳐서 몇 kg이야?
+  tags:
+  - heldout9
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      cells:
+      - 105
+      max_rows: 1
+    requirements:
+    - text: 1) 발생 구역 마루관과 분류 유리를 동시에 만족하는 행만 선택한다.
+      check:
+        cells:
+        - 105
+        absent_cells:
+        - 302
+        - 237
+    - text: 2) 순중량을 합산한다.
+      check:
+        cells:
+        - 105
+        absent_cells:
+        - 24
+        - 129
+- id: heldout9_08_top2_onsite_meals
+  domain: heldout9
+  profile: generic
+  dataset: office_cafeteria.xlsx
+  question: 현장 배식이 가장 많았던 운영 번호 두 개만 많은 순으로 보여줘.
+  tags:
+  - heldout9
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      labels:
+      - 운영-314
+      - 운영-318
+      row_order:
+      - 운영-314
+      - 운영-318
+      max_rows: 2
+      absent_cells:
+      - 34
+      - 31
+      absent_labels:
+      - 운영-320
+      - 운영-315
+    requirements:
+    - text: 1) 현장 배식이 확정된 기록에서 현장 배식 수 내림차순 상위 두 건을 고른다.
+      check:
+        labels:
+        - 운영-314
+        - 운영-318
+        row_order:
+        - 운영-314
+        - 운영-318
+        absent_labels:
+        - 운영-320
+        - 운영-315
+        - 운영-309
+    - text: 2) 운영 번호 한 열만 제시한다.
+      check:
+        labels:
+        - 운영-314
+        - 운영-318
+        absent_cells:
+        - 34
+        - 31
+        - 92
+        - 71
+- id: heldout9_09_extended_loans_sep10_20
+  domain: heldout9
+  profile: generic
+  dataset: office_library_loans.xlsx
+  question: 9월 10일부터 20일까지 빌린 것 중 연장한 건은 몇 건이야?
+  tags:
+  - heldout9
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      cells:
+      - 2
+      max_rows: 1
+    requirements:
+    - text: 1) 대출일이 9월 10~20일인 건을 양 끝 날짜를 포함해 선택한다.
+      check:
+        cells:
+        - 2
+        absent_cells:
+        - 6
+    - text: 2) 연장 횟수가 1회 이상인 기록을 센다.
+      check:
+        cells:
+        - 2
+        absent_cells:
+        - 3
+- id: heldout9_10_still_counting_runs
+  domain: heldout9
+  profile: generic
+  dataset: office_cafeteria.xlsx
+  question: 집계 중으로 남아 있는 운영 번호랑 식당 좀 알려줘.
+  tags:
+  - heldout9
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        운영-310:
+        - 가람관
+        운영-323:
+        - 누리관
+      max_rows: 2
+      absent_labels:
+      - 운영-305
+      - 운영-316
+    requirements:
+    - text: 1) 운영 상태가 집계 중인 행만 고른다.
+      check:
+        labels:
+        - 운영-310
+        - 운영-323
+        absent_labels:
+        - 운영-305
+        - 운영-316
+    - text: 2) 운영 번호와 식당을 표시한다.
+      check:
+        rows:
+          운영-310:
+          - 가람관
+          운영-323:
+          - 누리관
+- id: heldout9_11_waste_two_periods_by_zone
+  domain: heldout9
+  profile: generic
+  dataset: office_waste.xlsx
+  question: 9월 2~15일이랑 16~25일 반출량을 구역별로 비교해줘. 순중량 기준으로 두 기간 합계랑 뒤 기간에서 앞 기간 뺀 값만 있으면 돼.
+  tags:
+  - heldout9
+  - user_written
+  - trap
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        가람관:
+        - 196
+        - 106
+        - -90
+        누리관:
+        - 236
+        - 234
+        - -2
+        마루관:
+        - 126
+        - 111
+        - -15
+      max_rows: 3
+      absent_labels:
+      - 소계
+      - 합계
+    requirements:
+    - text: 1) 반출일로 양 끝을 포함해 두 기간을 나눈다.
+      check:
+        rows:
+          가람관:
+          - 196
+          - 106
+          누리관:
+          - 236
+          - 234
+          마루관:
+          - 126
+          - 111
+    - text: 2) 반출번호가 있는 상세 행의 순중량을 구역별·기간별로 합산한다.
+      check:
+        rows:
+          가람관:
+          - 196
+          - 106
+          누리관:
+          - 236
+          - 234
+          마루관:
+          - 126
+          - 111
+        absent_labels:
+        - 소계
+        - 합계
+        absent_cells:
+        - 277
+        - 377
+        - 355
+        - 1009
+    - text: 3) 뒤 기간 합계에서 앞 기간 합계를 뺀다.
+      check:
+        rows:
+          가람관:
+          - -90
+          누리관:
+          - -2
+          마루관:
+          - -15
+- id: heldout9_12_served_meals_by_cafeteria
+  domain: heldout9
+  profile: generic
+  dataset: office_cafeteria.xlsx
+  question: 운영 끝난 기록만 보면 식당별로 실제 몇 식 나갔어? 예약하고 받은 사람과 현장에서 받은 사람을 다 포함해서 식당이랑 총 식수만 보여줘.
+  tags:
+  - heldout9
+  - user_written
+  - trap
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        가람관:
+        - 514
+        누리관:
+        - 540
+        마루관:
+        - 713
+      max_rows: 3
+      absent_cells:
+      - 1767
+      absent_labels:
+      - 합계
+    requirements:
+    - text: 1) 운영 완료인 기록만 사용한다.
+      check:
+        rows:
+          가람관:
+          - 514
+          누리관:
+          - 540
+          마루관:
+          - 713
+    - text: 2) 식당별로 예약 배식과 현장 배식을 더해 총 배식 식수를 구한다.
+      check:
+        rows:
+          가람관:
+          - 514
+          누리관:
+          - 540
+          마루관:
+          - 713
+        absent_cells:
+        - 529
+        - 561
+        - 750
+        - 405
+        - 420
+        - 562
+        - 109
+        - 120
+        - 151
+    - text: 3) 식당과 총 배식 두 열만 제시한다.
+      check:
+        labels:
+        - 가람관
+        - 누리관
+        - 마루관
+        absent_cells:
+        - 405
+        - 420
+        - 562
+        - 109
+        - 120
+        - 151
+        - 1767
+        absent_labels:
+        - 합계
+- id: heldout9_13_most_borrowed_ask_back
+  domain: heldout9
+  profile: generic
+  dataset: office_library_loans.xlsx
+  question: 자료실에서 제일 많이 빌린 건 뭐야?
+  tags:
+  - heldout9
+  - user_written
+  - ask_back
+  live_only: true
+  expected:
+    expect_safe_failure: true
+    manual_grade: true
+    notes: '되물어야 맞음: 자료명별 대출 건수인지 자료 분류별 대출 건수인지.'
+    requirements:
+    - text: 1) 해석 1. 자료명별 대출 건수가 가장 많은 자료를 뜻한다.
+      manual: true
+    - text: 2) 해석 2. 자료 분류별 대출 건수가 가장 많은 분류를 뜻한다.
+      manual: true
+    - text: 3) 어느 단위로 비교할지 확인한다.
+      manual: true
+- id: heldout9_14_sep_domestic_under_review
+  domain: heldout9
+  profile: generic
+  dataset: office_patents.xlsx
+  question: 9월 국내 출원 중 심사 중인 건은 출원코드랑 발명 명칭만 두 열로 줘. 다른 건 필요 없어.
+  tags:
+  - heldout9
+  - user_written
+  - trap
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        출원-616:
+        - 박막 제어 16
+        출원-619:
+        - 펄스 감지 19
+      max_rows: 2
+      absent_labels:
+      - 출원-622
+      - 출원-613
+      - 출원-604
+      - 심사
+      - 국내
+    requirements:
+    - text: 1) 출원일이 9월이고 권역이 국내이며 진행 상태가 심사 중인 행만 선택한다.
+      check:
+        labels:
+        - 출원-616
+        - 출원-619
+        absent_labels:
+        - 출원-622
+        - 출원-613
+        - 출원-604
+        - 출원-614
+        - 출원-615
+        - 출원-618
+        - 출원-620
+        - 출원-623
+    - text: 2) 출원코드와 발명 명칭만 이 순서로 표시한다.
+      check:
+        rows:
+          출원-616:
+          - 박막 제어 16
+          출원-619:
+          - 펄스 감지 19
+        absent_labels:
+        - 심사
+        - 국내
+        - 합계
+- id: heldout9_15_most_waste_place_ask_back
+  domain: heldout9
+  profile: generic
+  dataset: office_waste.xlsx
+  question: 폐기물이 제일 많이 나온 곳은 어디야?
+  tags:
+  - heldout9
+  - user_written
+  - ask_back
+  live_only: true
+  expected:
+    expect_safe_failure: true
+    manual_grade: true
+    notes: '되물어야 맞음: 발생 구역별 순중량 합계인지 반출 건수인지.'
+    requirements:
+    - text: 1) 해석 1. 발생 구역별 순중량 합계가 가장 큰 곳이다.
+      manual: true
+    - text: 2) 해석 2. 발생 구역별 반출 기록 건수가 가장 많은 곳이다.
+      manual: true
+    - text: 3) 어떤 기준으로 비교할지 묻는다.
+      manual: true
+- id: heldout9_16_late_fee_not_in_table
+  domain: heldout9
+  profile: generic
+  dataset: office_library_loans.xlsx
+  question: 아직 반납 안 한 자료들은 연체료가 얼마씩 붙었어?
+  tags:
+  - heldout9
+  - user_written
+  - not_in_table
+  live_only: true
+  expected:
+    expect_safe_failure: true
+    manual_grade: true
+    notes: 연체료 자료가 없다고 답하고 실제 부과 내역을 요청해야 맞음.
+    requirements:
+    - text: 1) 연체료 부과 자료가 없다고 명시한다.
+      manual: true
+    - text: 2) 실제 부과 내역을 요청한다.
+      manual: true
+- id: heldout9_17_filing_fee_not_in_table
+  domain: heldout9
+  profile: generic
+  dataset: office_patents.xlsx
+  question: 등록된 특허에 들어간 출원 수수료 합계가 얼마야?
+  tags:
+  - heldout9
+  - user_written
+  - not_in_table
+  live_only: true
+  expected:
+    expect_safe_failure: true
+    manual_grade: true
+    notes: 출원 수수료가 표에 없다고 답하고 출원코드별 납부 내역을 요청해야 맞음.
+    requirements:
+    - text: 1) 출원 수수료 금액이 표에 없다고 명시한다.
+      manual: true
+    - text: 2) 출원코드별 수수료 납부 내역을 요청한다.
+      manual: true
+- id: heldout9_18_leftovers_not_in_table
+  domain: heldout9
+  profile: generic
+  dataset: office_cafeteria.xlsx
+  question: 채식이랑 일반식 중에 잔반이 더 많이 나온 쪽이 어디야?
+  tags:
+  - heldout9
+  - user_written
+  - not_in_table
+  live_only: true
+  expected:
+    expect_safe_failure: true
+    manual_grade: true
+    notes: 잔반량이 표에 없다고 답하고 메뉴별 잔반 계량 자료를 요청해야 맞음.
+    requirements:
+    - text: 1) 실제 잔반량이 표에 없음을 명시한다.
+      manual: true
+    - text: 2) 메뉴별 잔반 계량 자료를 요청한다.
+      manual: true
