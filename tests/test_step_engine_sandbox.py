@@ -150,3 +150,29 @@ def test_result_that_is_not_a_table_says_what_it_is() -> None:
     with pytest.raises(sandbox.CodeError) as err:
         sandbox.run_code("result = 4", TABLES)
     assert "`result` is of type int (4), not a DataFrame" in str(err.value)
+
+
+def test_name_error_says_steps_start_fresh_and_where_a_saved_table_is() -> None:
+    """앞 단계에서 저장한 표를 변수처럼 부르면, 각 단계가 새로 시작하고 그 표는 tables 안에 있다는 사실을 알린다."""
+    replies = iter(
+        [
+            '{"action": "python", "code": "result = tables[\'표\'].head(1)", "save_as": "중간"}',
+            '{"action": "python", "code": "result = 중간.head(1)", "save_as": "다음"}',
+            '{"action": "answer", "table": "중간", "note": "끝"}',
+        ]
+    )
+    seen: list[str] = []
+
+    def chat(messages):
+        seen.append(messages[-1]["content"])
+        return next(replies)
+
+    step_engine.run("질문", TABLES, chat)
+    assert "NameError: name '중간' is not defined" in seen[-1]
+    assert "variables from earlier steps do not exist" in seen[-1]
+    assert "\"중간\" is a saved table: tables['중간']" in seen[-1]
+
+
+def test_other_errors_get_no_scope_note() -> None:
+    report = step_engine._error_report(sandbox.CodeError("KeyError: 'x'"), "result = 1", TABLES)
+    assert "starts fresh" not in report

@@ -124,7 +124,14 @@ def _error_report(exc: Exception, code: str, tables: dict[str, pd.DataFrame]) ->
     if line_no and 0 < line_no <= len(lines):
         where = f"\nfailing line {line_no}: {lines[line_no - 1].strip()}"
     cols = "\n".join(f'- "{name}": {_column_names(df)}' for name, df in tables.items())
-    return f"ERROR while running the code: {message}{where}\nColumns of the tables you can use:\n{cols}"
+    scope = ""
+    missing = re.search(r"NameError: name '([^']+)' is not defined", message)
+    if missing:
+        # 사실만 알린다: 각 단계는 새로 시작하고, 저장한 표는 tables 안에만 있다.
+        scope = "\nEach step starts fresh with only `tables`, `pd` and `np`; variables from earlier steps do not exist."
+        if missing.group(1) in tables:
+            scope += f" \"{missing.group(1)}\" is a saved table: tables[{missing.group(1)!r}]."
+    return f"ERROR while running the code: {message}{where}{scope}\nColumns of the tables you can use:\n{cols}"
 
 
 def _parse_action(text: str) -> dict[str, Any]:
