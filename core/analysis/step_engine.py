@@ -223,11 +223,17 @@ def run(
                     # 사실만 알린다: 같은 코드는 같은 결과를 낸다. 다음에 무엇을 할지는 모델이 정한다.
                     checks.append("CHECK: this is exactly the same code as your previous step, so the result is the same as before.")
                 obs = f'saved as "{name}"\n' + _preview(out) + ("\n" + "\n".join(checks) if checks else "")
+                last_error = ""
             except Exception as exc:  # noqa: BLE001
-                obs = _error_report(exc, code, tables)
-                if obs == last_error:
+                report = _error_report(exc, code, tables)
+                obs = report
+                if repeated:
+                    # 성공했을 때와 같은 사실: 같은 코드는 같은 오류를 낸다.
+                    obs += "\nCHECK: this is exactly the same code as your previous step, so the error is the same as before."
+                elif report == last_error:
                     obs += "\nThis is the same error as your previous step. Do not repeat that code; inspect the data (look) or take a different approach."
-                last_error = obs
+                # 알림을 붙이기 전 보고와 비교한다. 붙인 뒤의 문장과 비교하면 같은 오류가 한 번 건너 한 번만 잡힌다.
+                last_error = report
         else:
             obs = f"ERROR: unknown action {kind!r}."
         steps.append(Step(kind, act, obs, time.time() - t0))

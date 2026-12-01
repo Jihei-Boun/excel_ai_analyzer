@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import json
+
 import datetime as dt
 
 import pandas as pd
@@ -193,3 +195,31 @@ def test_error_without_local_tables_adds_nothing() -> None:
         sandbox.run_code("x = 1\nresult = tables['표']['없음']", TABLES)
     assert err.value.frames == {}
     assert "DataFrames in the code" not in step_engine._error_report(err.value, "x", TABLES)
+
+
+def _observations(codes: list[str]) -> list[str]:
+    replies = iter([json.dumps({"action": "python", "code": c, "save_as": "t"}) for c in codes] + ['{"action": "answer", "table": "표", "note": "끝"}'])
+    seen: list[str] = []
+
+    def chat(messages):
+        seen.append(messages[-1]["content"])
+        return next(replies)
+
+    step_engine.run("질문", TABLES, chat)
+    return seen[1:]  # 첫 메시지는 질문
+
+
+def test_same_code_failing_again_is_said_every_time() -> None:
+    """같은 코드를 세 번 내면 두 번째와 세 번째 모두 '같은 코드'라고 알린다 (예전에는 한 번 건너 한 번만 알렸다)."""
+    bad = "result = tables['표']['없음']"
+    obs = _observations([bad, bad, bad])
+    assert "same code" not in obs[0]
+    assert "CHECK: this is exactly the same code as your previous step, so the error is the same as before." in obs[1]
+    assert "CHECK: this is exactly the same code as your previous step, so the error is the same as before." in obs[2]
+
+
+def test_same_error_from_different_code_is_said_every_time() -> None:
+    obs = _observations([f"{v} = 1\nresult = tables['표']['없음']" for v in ("x", "y", "z")])
+    assert "same error" not in obs[0]
+    assert "This is the same error as your previous step." in obs[1]
+    assert "This is the same error as your previous step." in obs[2]
