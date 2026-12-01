@@ -176,3 +176,20 @@ def test_name_error_says_steps_start_fresh_and_where_a_saved_table_is() -> None:
 def test_other_errors_get_no_scope_note() -> None:
     report = step_engine._error_report(sandbox.CodeError("KeyError: 'x'"), "result = 1", TABLES)
     assert "starts fresh" not in report
+
+
+def test_error_shows_the_columns_of_tables_the_code_made() -> None:
+    """중간 표에서 뺀 열을 찾다 실패하면, 그 순간의 중간 표와 열이 보여야 한다 (시작 표의 열만으로는 모른다)."""
+    code = "part = tables['표'][['부서']]\nresult = part[['값']]"
+    with pytest.raises(sandbox.CodeError) as err:
+        sandbox.run_code(code, TABLES)
+    assert err.value.frames == {"part": ["부서"]}
+    report = step_engine._error_report(err.value, code, TABLES)
+    assert "DataFrames in the code when it failed (name: columns):\n- part: ['부서']" in report
+
+
+def test_error_without_local_tables_adds_nothing() -> None:
+    with pytest.raises(sandbox.CodeError) as err:
+        sandbox.run_code("x = 1\nresult = tables['표']['없음']", TABLES)
+    assert err.value.frames == {}
+    assert "DataFrames in the code" not in step_engine._error_report(err.value, "x", TABLES)

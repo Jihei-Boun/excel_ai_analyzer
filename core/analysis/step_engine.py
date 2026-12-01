@@ -131,7 +131,11 @@ def _error_report(exc: Exception, code: str, tables: dict[str, pd.DataFrame]) ->
         scope = "\nEach step starts fresh with only `tables`, `pd` and `np`; variables from earlier steps do not exist."
         if missing.group(1) in tables:
             scope += f" \"{missing.group(1)}\" is a saved table: tables[{missing.group(1)!r}]."
-    return f"ERROR while running the code: {message}{where}{scope}\nColumns of the tables you can use:\n{cols}"
+    local = getattr(exc, "frames", None) or {}
+    made = "".join(f'\n- {name}: {columns}' for name, columns in local.items())
+    if made:
+        made = "\nDataFrames in the code when it failed (name: columns):" + made
+    return f"ERROR while running the code: {message}{where}{scope}{made}\nColumns of the tables you can use:\n{cols}"
 
 
 def _parse_action(text: str) -> dict[str, Any]:
