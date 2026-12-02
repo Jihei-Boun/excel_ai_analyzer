@@ -59,6 +59,9 @@ Leave out rows and columns the question did not ask for. Answer in the user's la
 
 
 
+CODE_ERROR = "ERROR while running the code:"  # 코드가 실패한 단계의 관찰은 이 말로 시작한다
+
+
 @dataclass
 class Step:
     action: str
@@ -135,7 +138,7 @@ def _error_report(exc: Exception, code: str, tables: dict[str, pd.DataFrame]) ->
     made = "".join(f'\n- {name}: {columns}' for name, columns in local.items())
     if made:
         made = "\nDataFrames in the code when it failed (name: columns):" + made
-    return f"ERROR while running the code: {message}{where}{scope}{made}\nColumns of the tables you can use:\n{cols}"
+    return f"{CODE_ERROR} {message}{where}{scope}{made}\nColumns of the tables you can use:\n{cols}"
 
 
 def _parse_action(text: str) -> dict[str, Any]:
@@ -290,6 +293,8 @@ def answer_for_app(
         "engine": "step",
         "engine_stopped": res.stopped,
         "engine_steps": len(res.steps),
+        # 코드가 실패한 단계 수. 오류 관찰만 바꾸는 수정은 이 값이 0인 문항의 결과를 바꿀 수 없다.
+        "engine_code_errors": sum(s.action == "python" and s.observation.startswith(CODE_ERROR) for s in res.steps),
         "engine_tables": list(tables),
     }
     if code:
