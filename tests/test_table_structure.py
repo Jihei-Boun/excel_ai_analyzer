@@ -132,6 +132,33 @@ def test_a_summary_row_that_does_not_add_up_is_rejected(tmp_path) -> None:
         ts.read_with_llm(path, 0, ask=_ask(answer))
 
 
+def _priced(tmp_path, subtotal: str):
+    """Amounts stored as text with a unit, and a subtotal row written the same way."""
+    wb = Workbook()
+    ws = wb.active
+    ws.append(["번호", "금액"])
+    ws.append(["가-1", "1,800원"])
+    ws.append(["가-2", "6,650원"])
+    ws.append(["1~2번 소계", subtotal])
+    ws.append(["가-3", "300원"])
+    path = tmp_path / "priced.xlsx"
+    wb.save(path)
+    return path
+
+
+def test_a_subtotal_written_with_a_unit_is_checked_as_a_number(tmp_path) -> None:
+    answer = _answer([1], "A", "B", (2, 5), special=[(4, "subtotal")])
+    raw, info = ts.read_with_llm(_priced(tmp_path, "8,450원"), 0, ask=_ask(answer))
+    assert raw["번호"].tolist() == ["가-1", "가-2", "가-3"]
+    assert info["excluded_rows"] == {"subtotal": [4]}
+
+
+def test_a_subtotal_written_with_a_unit_that_does_not_add_up_is_rejected(tmp_path) -> None:
+    answer = _answer([1], "A", "B", (2, 5), special=[(4, "subtotal")])
+    with pytest.raises(ts.StructureError, match="subtotal_does_not_add_up"):
+        ts.read_with_llm(_priced(tmp_path, "9,000원"), 0, ask=_ask(answer))
+
+
 def test_group_label_rows_become_a_column(tmp_path) -> None:
     wb = Workbook()
     ws = wb.active
