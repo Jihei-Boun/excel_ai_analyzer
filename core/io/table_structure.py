@@ -95,6 +95,9 @@ def enabled() -> bool:
 
 
 _CACHE: dict[tuple[str, str, str], tuple[pd.DataFrame, dict[str, Any]]] = {}
+# 검사를 끝내 통과하지 못한 읽기도 기억한다. 같은 파일을 다시 물으면 같은 실패에 LLM 호출만 더 쓰기 때문이다.
+# 모델에 닿지 못한 실패(llm_unavailable)는 잠깐의 문제일 수 있어 기억하지 않는다.
+_FAILED: dict[tuple[str, str, str], str] = {}
 
 
 def read_with_llm(
@@ -114,6 +117,8 @@ def read_with_llm(
     if key is not None and key in _CACHE:
         frame, info = _CACHE[key]
         return frame.copy(), dict(info)
+    if key is not None and key in _FAILED:
+        raise StructureError(_FAILED[key])
 
     grid = read_grid(path, sheet_name)
     if ask is None:
@@ -133,6 +138,8 @@ def read_with_llm(
         except StructureError as exc:
             attempts.append(str(exc))
             if len(attempts) > RETRIES:
+                if key is not None:
+                    _FAILED[key] = "; ".join(attempts)
                 raise StructureError("; ".join(attempts)) from exc
             prompt = (
                 f"{snapshot}\n\nYour previous answer was:\n{_json(answer)}\n"

@@ -382,3 +382,41 @@ def test_row_between_header_and_data_cannot_be_dropped(tmp_path) -> None:
     answer = _answer([1], "A", "B", (3, 6), special=[(5, "group_label")], group="권역")
     with pytest.raises(ts.StructureError, match="row_dropped: R2"):
         ts.read_with_llm(_grouped(tmp_path), 0, ask=_ask(answer))
+
+
+def _count_model_calls(monkeypatch, answer=None, fail=False):
+    calls = []
+
+    def fake_model(model):
+        def ask(system, prompt):
+            calls.append(prompt)
+            if fail:
+                raise TimeoutError("no answer")
+            return answer
+        return ask
+
+    monkeypatch.setattr(ts, "_ollama_ask", fake_model)
+    monkeypatch.setattr(ts, "_CACHE", {})
+    monkeypatch.setattr(ts, "_FAILED", {})
+    return calls
+
+
+def test_a_read_that_never_passes_the_checks_is_not_asked_again(tmp_path, monkeypatch) -> None:
+    path = _form(tmp_path)
+    calls = _count_model_calls(monkeypatch, _answer([4], "A", "C", (6, 7)))
+    with pytest.raises(ts.StructureError, match="number_outside_table") as first:
+        ts.read_with_llm(path, 0)
+    asked = len(calls)
+    with pytest.raises(ts.StructureError) as again:
+        ts.read_with_llm(path, 0)
+    assert len(calls) == asked
+    assert str(again.value) == str(first.value)
+
+
+def test_a_model_that_cannot_be_reached_is_tried_again(tmp_path, monkeypatch) -> None:
+    path = _form(tmp_path)
+    calls = _count_model_calls(monkeypatch, fail=True)
+    for _ in range(2):
+        with pytest.raises(ts.StructureError, match="llm_unavailable"):
+            ts.read_with_llm(path, 0)
+    assert len(calls) == 2
