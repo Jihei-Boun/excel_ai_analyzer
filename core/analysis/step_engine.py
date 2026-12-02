@@ -124,7 +124,18 @@ def _error_report(exc: Exception, code: str, tables: dict[str, pd.DataFrame]) ->
     if line_no and 0 < line_no <= len(lines):
         where = f"\nfailing line {line_no}: {lines[line_no - 1].strip()}"
     cols = "\n".join(f'- "{name}": {_column_names(df)}' for name, df in tables.items())
-    return f"ERROR while running the code: {message}{where}\nColumns of the tables you can use:\n{cols}"
+    scope = ""
+    missing = re.search(r"NameError: name '([^']+)' is not defined", message)
+    if missing:
+        # 사실만 알린다: 각 단계는 새로 시작하고, 저장한 표는 tables 안에만 있다.
+        scope = "\nEach step starts fresh with only `tables`, `pd` and `np`; variables from earlier steps do not exist."
+        if missing.group(1) in tables:
+            scope += f" \"{missing.group(1)}\" is a saved table: tables[{missing.group(1)!r}]."
+    local = getattr(exc, "frames", None) or {}
+    made = "".join(f'\n- {name}: {columns}' for name, columns in local.items())
+    if made:
+        made = "\nDataFrames in the code when it failed (name: columns):" + made
+    return f"ERROR while running the code: {message}{where}{scope}{made}\nColumns of the tables you can use:\n{cols}"
 
 
 def _parse_action(text: str) -> dict[str, Any]:
@@ -212,11 +223,17 @@ def run(
                     # 사실만 알린다: 같은 코드는 같은 결과를 낸다. 다음에 무엇을 할지는 모델이 정한다.
                     checks.append("CHECK: this is exactly the same code as your previous step, so the result is the same as before.")
                 obs = f'saved as "{name}"\n' + _preview(out) + ("\n" + "\n".join(checks) if checks else "")
+                last_error = ""
             except Exception as exc:  # noqa: BLE001
-                obs = _error_report(exc, code, tables)
-                if obs == last_error:
+                report = _error_report(exc, code, tables)
+                obs = report
+                if repeated:
+                    # 성공했을 때와 같은 사실: 같은 코드는 같은 오류를 낸다.
+                    obs += "\nCHECK: this is exactly the same code as your previous step, so the error is the same as before."
+                elif report == last_error:
                     obs += "\nThis is the same error as your previous step. Do not repeat that code; inspect the data (look) or take a different approach."
-                last_error = obs
+                # 알림을 붙이기 전 보고와 비교한다. 붙인 뒤의 문장과 비교하면 같은 오류가 한 번 건너 한 번만 잡힌다.
+                last_error = report
         else:
             obs = f"ERROR: unknown action {kind!r}."
         steps.append(Step(kind, act, obs, time.time() - t0))

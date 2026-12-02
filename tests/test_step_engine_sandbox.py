@@ -5,6 +5,8 @@
 
 from __future__ import annotations
 
+import json
+
 import datetime as dt
 
 import pandas as pd
@@ -135,3 +137,89 @@ def test_blocked_file_access_says_why() -> None:
     with pytest.raises(sandbox.CodeError) as err:
         sandbox.run_code("open('/etc/hostname')", TABLES)
     assert sandbox.CLOSED_NOTE in str(err.value)
+
+
+def test_missing_result_says_so_and_names_what_the_code_made() -> None:
+    """result를 비워 두면 '표가 아니다'가 아니라 비어 있다는 사실과 새 변수를 알린다."""
+    with pytest.raises(sandbox.CodeError) as err:
+        sandbox.run_code("등록_수 = len(tables['표'])", TABLES)
+    message = str(err.value)
+    assert "`result` was not set" in message
+    assert "등록_수 = int" in message
+
+
+def test_result_that_is_not_a_table_says_what_it_is() -> None:
+    with pytest.raises(sandbox.CodeError) as err:
+        sandbox.run_code("result = 4", TABLES)
+    assert "`result` is of type int (4), not a DataFrame" in str(err.value)
+
+
+def test_name_error_says_steps_start_fresh_and_where_a_saved_table_is() -> None:
+    """앞 단계에서 저장한 표를 변수처럼 부르면, 각 단계가 새로 시작하고 그 표는 tables 안에 있다는 사실을 알린다."""
+    replies = iter(
+        [
+            '{"action": "python", "code": "result = tables[\'표\'].head(1)", "save_as": "중간"}',
+            '{"action": "python", "code": "result = 중간.head(1)", "save_as": "다음"}',
+            '{"action": "answer", "table": "중간", "note": "끝"}',
+        ]
+    )
+    seen: list[str] = []
+
+    def chat(messages):
+        seen.append(messages[-1]["content"])
+        return next(replies)
+
+    step_engine.run("질문", TABLES, chat)
+    assert "NameError: name '중간' is not defined" in seen[-1]
+    assert "variables from earlier steps do not exist" in seen[-1]
+    assert "\"중간\" is a saved table: tables['중간']" in seen[-1]
+
+
+def test_other_errors_get_no_scope_note() -> None:
+    report = step_engine._error_report(sandbox.CodeError("KeyError: 'x'"), "result = 1", TABLES)
+    assert "starts fresh" not in report
+
+
+def test_error_shows_the_columns_of_tables_the_code_made() -> None:
+    """중간 표에서 뺀 열을 찾다 실패하면, 그 순간의 중간 표와 열이 보여야 한다 (시작 표의 열만으로는 모른다)."""
+    code = "part = tables['표'][['부서']]\nresult = part[['값']]"
+    with pytest.raises(sandbox.CodeError) as err:
+        sandbox.run_code(code, TABLES)
+    assert err.value.frames == {"part": ["부서"]}
+    report = step_engine._error_report(err.value, code, TABLES)
+    assert "DataFrames in the code when it failed (name: columns):\n- part: ['부서']" in report
+
+
+def test_error_without_local_tables_adds_nothing() -> None:
+    with pytest.raises(sandbox.CodeError) as err:
+        sandbox.run_code("x = 1\nresult = tables['표']['없음']", TABLES)
+    assert err.value.frames == {}
+    assert "DataFrames in the code" not in step_engine._error_report(err.value, "x", TABLES)
+
+
+def _observations(codes: list[str]) -> list[str]:
+    replies = iter([json.dumps({"action": "python", "code": c, "save_as": "t"}) for c in codes] + ['{"action": "answer", "table": "표", "note": "끝"}'])
+    seen: list[str] = []
+
+    def chat(messages):
+        seen.append(messages[-1]["content"])
+        return next(replies)
+
+    step_engine.run("질문", TABLES, chat)
+    return seen[1:]  # 첫 메시지는 질문
+
+
+def test_same_code_failing_again_is_said_every_time() -> None:
+    """같은 코드를 세 번 내면 두 번째와 세 번째 모두 '같은 코드'라고 알린다 (예전에는 한 번 건너 한 번만 알렸다)."""
+    bad = "result = tables['표']['없음']"
+    obs = _observations([bad, bad, bad])
+    assert "same code" not in obs[0]
+    assert "CHECK: this is exactly the same code as your previous step, so the error is the same as before." in obs[1]
+    assert "CHECK: this is exactly the same code as your previous step, so the error is the same as before." in obs[2]
+
+
+def test_same_error_from_different_code_is_said_every_time() -> None:
+    obs = _observations([f"{v} = 1\nresult = tables['표']['없음']" for v in ("x", "y", "z")])
+    assert "same error" not in obs[0]
+    assert "This is the same error as your previous step." in obs[1]
+    assert "This is the same error as your previous step." in obs[2]

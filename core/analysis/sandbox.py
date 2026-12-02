@@ -50,9 +50,10 @@ _ctx.set_forkserver_preload(["core.analysis.sandbox_preload", __name__])
 class CodeError(Exception):
     """작업용 프로세스 안에서 난 오류. line은 모델 코드의 줄 번호(모르면 None)."""
 
-    def __init__(self, message: str, line: int | None = None) -> None:
+    def __init__(self, message: str, line: int | None = None, frames: dict[str, list[Any]] | None = None) -> None:
         super().__init__(message)
         self.line = line
+        self.frames = frames or {}  # 오류가 난 순간 코드 안에 있던 표 변수와 그 열
 
 
 # ---------------------------------------------------------------------------
@@ -169,6 +170,39 @@ def _fd_alive(fd: int) -> bool:
     return True
 
 
+def _short(value: Any) -> str:
+    text = repr(value).replace("\n", " ")
+    return text if len(text) <= 60 else text[:57] + "..."
+
+
+def _result_report(scope: dict[str, Any]) -> str:
+    """result가 표가 아닐 때 사실만 알린다: result에 무엇이 들어 있는지, 코드가 새로 만든 변수는 무엇인지."""
+    if scope.get("result") is None:
+        head = "`result` was not set, so this step produced no table."
+    else:
+        value = scope["result"]
+        head = f"`result` is of type {type(value).__name__} ({_short(value)}), not a DataFrame."
+    made = [
+        f"{name} = {type(value).__name__} {_short(value)}"
+        for name, value in scope.items()
+        if name not in _START_NAMES and name != "result" and not name.startswith("__")
+    ]
+    if made:
+        head += " Variables the code created: " + "; ".join(made[-5:])
+    return head
+
+
+def _frames_in(scope: dict[str, Any]) -> dict[str, list[Any]]:
+    """오류가 난 순간 코드 안에 있던 표 변수와 그 열 이름 (최근 5개, 열은 30개까지)."""
+    frames: dict[str, list[Any]] = {}
+    for name, value in scope.items():
+        if name in _START_NAMES or name.startswith("__") or not isinstance(value, pd.DataFrame):
+            continue
+        cols = [c.item() if isinstance(c, np.generic) else c for c in value.columns[:30]]
+        frames[name] = [c if isinstance(c, (int, float, str)) else str(c) for c in cols]
+    return dict(list(frames.items())[-5:])
+
+
 def _child(conn: Any, code: str, tables: dict[str, pd.DataFrame], cpu_seconds: int) -> None:
     # 한도를 걸기 전에 오류 보고에 쓸 모듈을 미리 읽어 둔다 (한도 뒤에는 파일을 못 연다).
     traceback.format_exception_only(ValueError, ValueError("warm up"))
@@ -184,7 +218,7 @@ def _child(conn: Any, code: str, tables: dict[str, pd.DataFrame], cpu_seconds: i
         if isinstance(result, pd.Series):
             result = result.to_frame()
         if not isinstance(result, pd.DataFrame):
-            raise ValueError("`result` must be a DataFrame")
+            raise ValueError(_result_report(scope))
         conn.send_bytes(b"ok" + encode_frame(result))
     except BaseException as exc:  # noqa: BLE001
         line = None
@@ -195,7 +229,7 @@ def _child(conn: Any, code: str, tables: dict[str, pd.DataFrame], cpu_seconds: i
         if isinstance(exc, OSError) and exc.errno in (errno.EMFILE, errno.EFBIG):
             # 오류 문장만으로는 원인이 보이지 않는다 (모델이 "시스템을 재시작하라"고 답한 적이 있다).
             message += f" ({CLOSED_NOTE})"
-        conn.send_bytes(b"er" + json.dumps({"message": message, "line": line}).encode())
+        conn.send_bytes(b"er" + json.dumps({"message": message, "line": line, "frames": _frames_in(scope)}).encode())
 
 
 def run_code(
@@ -227,4 +261,5 @@ def run_code(
     if kind == b"ok":
         return decode_frame(body)
     info = json.loads(body)
-    raise CodeError(str(info.get("message")), info.get("line") if isinstance(info.get("line"), int) else None)
+    frames = info.get("frames") if isinstance(info.get("frames"), dict) else None
+    raise CodeError(str(info.get("message")), info.get("line") if isinstance(info.get("line"), int) else None, frames)
