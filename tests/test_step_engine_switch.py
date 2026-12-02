@@ -61,6 +61,25 @@ def test_answer_comes_back_with_group_labels_as_a_column(step_on) -> None:
     assert code in meta["code"]
 
 
+def test_meta_counts_the_steps_whose_code_failed(step_on) -> None:
+    good = "result = tables['표'].groupby('부서')['값'].sum().to_frame()"
+    step_on.setattr(
+        step_engine,
+        "ollama_chat",
+        _fake_model(
+            [
+                {"action": "python", "why": "틀린 열", "code": "result = tables['표'][['없는열']]", "save_as": "a"},
+                {"action": "look", "table": "표"},
+                {"action": "python", "why": "부서별 합계", "code": good, "save_as": "합계"},
+                {"action": "answer", "table": "합계", "note": "부서별 합계입니다."},
+            ]
+        ),
+    )
+    _, _, meta = _analyze()
+    assert meta["engine_steps"] == 4
+    assert meta["engine_code_errors"] == 1
+
+
 def test_ask_returns_the_question_and_no_table(step_on) -> None:
     step_on.setattr(step_engine, "ollama_chat", _fake_model([{"action": "ask", "message": "어떤 기준인가요?"}]))
     table, reply, meta = _analyze()
