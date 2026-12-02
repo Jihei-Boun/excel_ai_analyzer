@@ -26,6 +26,7 @@ from __future__ import annotations
 import hashlib
 import math
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -466,10 +467,10 @@ def _summarises(grid: Grid, row: int, covered: list[int], first_col: int, last_c
     if not covered:
         return False
     for col in range(first_col, last_col + 1):
-        value = _number(grid.get(row, col))
+        value = _amount(grid.get(row, col))
         if value is None:
             continue
-        numbers = [n for n in (_number(grid.get(r, col)) for r in covered) if n is not None]
+        numbers = [n for n in (_amount(grid.get(r, col)) for r in covered) if n is not None]
         if not numbers:
             continue
         total = sum(numbers)
@@ -499,6 +500,25 @@ def _number(value: Any) -> float | None:
             return None
         return None if math.isnan(number) or math.isinf(number) else number
     return None
+
+
+_NUMBER_IN_TEXT = re.compile(r"[-+]?\d[\d,]*(?:\.\d+)?")
+
+
+def _amount(value: Any) -> float | None:
+    """For the subtotal check only: also a number written with a unit, such as "1,800원" or "$1,800".
+
+    A text cell counts when it holds exactly one number; a label like "4월 2~13일 소계" holds
+    several and is skipped. Looser reading can only make a summary row easier to accept, and the
+    check only ever rejects, so it never turns a wrong table into one that passes other checks.
+    """
+    number = _number(value)
+    if number is not None or not isinstance(value, str):
+        return number
+    found = _NUMBER_IN_TEXT.findall(value)
+    if len(found) != 1:
+        return None
+    return float(found[0].replace(",", ""))
 
 
 def _is_number(value: Any) -> bool:
