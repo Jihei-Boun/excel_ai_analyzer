@@ -1,0 +1,827 @@
+# heldout10: 사용자가 2026-12-02에 준비해 준 새 시험 세트 (표 4개, 질문 20개). 2026-12-02에 처음 열었다.
+# 엔진은 열기 전에 고정했다 (main ea423a8). 최종 판정용으로 한 번만 돌린다.
+# 정답은 사용자 값 + 독립 계산 일치. 요구사항 문장은 사용자의 '맞는 답을 내는 방법' 그대로.
+# requirements[].check 는 _eval_cells 검사 하나. absent_* 값은 사용자의 '있으면 안 되는 것'으로 계산한 틀린 값.
+# manual 은 사람이 답 문장을 읽고 판정한다 (되묻기 14·15, 자료 없음 18~20).
+# 16·17번 비율은 ratio_cells(숫자 칸)로 본다. "12.50%" 같은 글자로 낸 답은 사람이 다시 본다.
+- id: heldout10_01_test_use_halves
+  domain: heldout10
+  profile: generic
+  dataset: office_equipment_bookings.xlsx
+  question: 시험에 쓴 장비만 3월 1~15일이랑 16~31일로 나눠서 장비별 사용 시간과 증감분을 알려줘. 많이 늘어난 순으로 부탁해.
+  tags:
+  - heldout10
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        모람 측정기:
+        - 165
+        - 825
+        - 660
+        누빛 스캐너:
+        - 0
+        - 584
+        - 584
+        새결 분석기:
+        - 379
+        - 0
+        - -379
+      row_order:
+      - 모람 측정기
+      - 누빛 스캐너
+      - 새결 분석기
+      max_rows: 3
+    requirements:
+    - text: 1) 사용 완료이며 사용 목적이 시험인 건만 집계한다.
+      check:
+        cells:
+        - 165
+        - 825
+        absent_cells:
+        - 170
+        - 860
+    - text: 2) 예약일의 두 문자 형식을 같은 날짜로 해석해 장비·기간별 실사용 시간을 더한다.
+      check:
+        rows:
+          모람 측정기:
+          - 165
+          - 825
+        absent_cells:
+        - 424
+        - 604
+    - text: 3) 기록이 없는 구간은 0분으로 표시한다.
+      check:
+        rows:
+          누빛 스캐너:
+          - 0
+          - 584
+          새결 분석기:
+          - 379
+          - 0
+    - text: 4) 후반에서 전반을 뺀 값의 내림차순으로 정렬한다.
+      check:
+        row_order:
+        - 모람 측정기
+        - 누빛 스캐너
+        - 새결 분석기
+- id: heldout10_02_approved_by_team_amount
+  domain: heldout10
+  profile: generic
+  dataset: office_purchase_requests.xlsx
+  question: 4월 6~21일에 승인된 요청, 팀별로 몇 건에 얼마인지 금액 큰 순으로 부탁해.
+  tags:
+  - heldout10
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        분석팀:
+        - 4
+        - 274380
+        기술팀:
+        - 5
+        - 251660
+        운영팀:
+        - 2
+        - 84490
+      row_order:
+      - 분석팀
+      - 기술팀
+      - 운영팀
+      max_rows: 3
+      absent_cells:
+      - 444690
+      - 955780
+    requirements:
+    - text: 1) 6~21일에 요청한 승인 상세 건만 포함한다.
+      check:
+        rows:
+          분석팀:
+          - 4
+          기술팀:
+          - 5
+          운영팀:
+          - 2
+        absent_cells:
+        - 444690
+        - 955780
+    - text: 2) 요청 금액 텍스트를 숫자로 해석해 팀별 건수와 금액을 구한다.
+      check:
+        rows:
+          분석팀:
+          - 274380
+          기술팀:
+          - 251660
+          운영팀:
+          - 84490
+    - text: 3) 금액 내림차순으로 정렬한다.
+      check:
+        row_order:
+        - 분석팀
+        - 기술팀
+        - 운영팀
+- id: heldout10_03_prototype_quarter_rate
+  domain: heldout10
+  profile: generic
+  dataset: office_research_progress.xlsx
+  question: 시제품 중 6개월치가 다 확정된 작업으로 트랙별 1분기, 2분기 완료 건수랑 증감률을 보여줘. 증감률 큰 순으로.
+  tags:
+  - heldout10
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        결빛:
+        - 54
+        - 72
+        - ratio: 0.3333333333333333
+        이음:
+        - 48
+        - 48
+        - ratio: 0
+        물결:
+        - 54
+        - 36
+        - ratio: -0.3333333333333333
+      row_order:
+      - 결빛
+      - 이음
+      - 물결
+      max_rows: 3
+    requirements:
+    - text: 1) 시제품 중 1~6월에 공란이 없는 작업만 포함한다.
+      check:
+        rows:
+          물결:
+          - 54
+          - 36
+        absent_cells:
+        - 69
+        - 45
+    - text: 2) 트랙별 1~3월과 4~6월을 각각 합산한다.
+      check:
+        rows:
+          결빛:
+          - 54
+          - 72
+          이음:
+          - 48
+          - 48
+          물결:
+          - 54
+          - 36
+    - text: 3) 분기 합계 차이를 1분기 합계로 나눈다.
+      check:
+        rows:
+          결빛:
+          - ratio: 0.3333333333333333
+          물결:
+          - ratio: -0.3333333333333333
+    - text: 4) 반올림 전 증감률 내림차순으로 정렬한다.
+      check:
+        row_order:
+        - 결빛
+        - 이음
+        - 물결
+- id: heldout10_04_business_passes_by_zone
+  domain: heldout10
+  profile: generic
+  dataset: office_visitor_passes.xlsx
+  question: 5월 8~25일에 신청한 업무 방문 중 발급 완료된 건은 구역마다 몇 건이고 몇 장이야? 매수 큰 순으로.
+  tags:
+  - heldout10
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        다온관:
+        - 4
+        - 62
+        새결관:
+        - 3
+        - 27
+        은솔관:
+        - 4
+        - 14
+      row_order:
+      - 다온관
+      - 새결관
+      - 은솔관
+      max_rows: 3
+    requirements:
+    - text: 1) 5월 8~25일 사이 신청일을 사용한다.
+      check:
+        rows:
+          새결관:
+          - 3
+          - 27
+    - text: 2) 업무 방문이고 발급 완료인 건만 선택한다.
+      check:
+        rows:
+          다온관:
+          - 4
+          - 62
+          은솔관:
+          - 4
+          - 14
+        absent_cells:
+        - 93
+        - 16
+    - text: 3) 구역별 발급 건수와 발급 매수 합계를 구해 매수 내림차순으로 정렬한다.
+      check:
+        row_order:
+        - 다온관
+        - 새결관
+        - 은솔관
+        absent_cells:
+        - 66
+        - 18
+        - 30
+- id: heldout10_05_use_rate_by_team
+  domain: heldout10
+  profile: generic
+  dataset: office_equipment_bookings.xlsx
+  question: 3월 8~22일 사용 완료 건만 놓고 신청팀별로 예약한 시간 중 몇 퍼센트를 실제로 썼는지, 높은 순으로 보여줘.
+  tags:
+  - heldout10
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        운영팀:
+        - ratio: 0.9728155
+        분석팀:
+        - ratio: 0.9502982
+        기술팀:
+        - ratio: 0.9434447
+      row_order:
+      - 운영팀
+      - 분석팀
+      - 기술팀
+      max_rows: 3
+    requirements:
+    - text: 1) 텍스트 날짜를 해석해 8~22일 양 끝을 포함한다.
+      check:
+        rows:
+          분석팀:
+          - ratio: 0.9502982
+    - text: 2) 사용 완료 행만 신청팀별로 모은다.
+      check:
+        rows:
+          운영팀:
+          - ratio: 0.9728155
+        absent_cells:
+        - 84.49
+        - 0.8449
+    - text: 3) 실사용 합계 ÷ 예약 합계로 계산하고 반올림 전 비율 내림차순으로 정렬한다.
+      check:
+        rows:
+          기술팀:
+          - ratio: 0.9434447
+        row_order:
+        - 운영팀
+        - 분석팀
+        - 기술팀
+        absent_cells:
+        - 92.03
+        - 0.9203
+- id: heldout10_06_top2_it_requests
+  domain: heldout10
+  profile: generic
+  dataset: office_purchase_requests.xlsx
+  question: 승인된 전산용품 중 요청 금액이 가장 큰 두 건이 뭐야? 번호랑 금액만 줘.
+  tags:
+  - heldout10
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        구매-536:
+        - 124480
+        구매-530:
+        - 78000
+      row_order:
+      - 구매-536
+      - 구매-530
+      max_rows: 2
+    requirements:
+    - text: 1) 승인이면서 전산용품인 상세 건만 고른다.
+      check:
+        labels:
+        - 구매-536
+        - 구매-530
+        absent_labels:
+        - 구매-524
+        - 구매-539
+    - text: 2) 문자열 금액을 숫자로 바꿔 큰 순서 두 건을 선택한다.
+      check:
+        row_order:
+        - 구매-536
+        - 구매-530
+        absent_labels:
+        - 구매-542
+    - text: 3) 번호와 금액을 표시한다.
+      check:
+        rows:
+          구매-536:
+          - 124480
+          구매-530:
+          - 78000
+- id: heldout10_07_gyeolbit_experiment_apr_may
+  domain: heldout10
+  profile: generic
+  dataset: office_research_progress.xlsx
+  question: 결빛 트랙의 실험 작업이 4월부터 5월까지 끝낸 산출물은 다 합쳐 몇 건이야?
+  tags:
+  - heldout10
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      cells:
+      - 55
+      max_rows: 1
+    requirements:
+    - text: 1) 결빛 트랙의 실험 작업만 선택한다.
+      check:
+        cells:
+        - 55
+    - text: 2) 4월과 5월 열을 더한다.
+      check:
+        cells:
+        - 55
+        absent_cells:
+        - 67
+- id: heldout10_08_pass_return_rate_by_zone
+  domain: heldout10
+  profile: generic
+  dataset: office_visitor_passes.xlsx
+  question: 회수 기록이 확정된 발급 건만 보고 구역별 회수율을 계산해줘.
+  tags:
+  - heldout10
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        은솔관:
+        - ratio: 0.5454545
+        다온관:
+        - ratio: 0.9367089
+        새결관:
+        - ratio: 0.8148148
+      max_rows: 3
+    requirements:
+    - text: 1) 발급 완료이면서 회수 매수가 입력된 건만 사용한다.
+      check:
+        rows:
+          은솔관:
+          - ratio: 0.5454545
+        absent_cells:
+        - 38.71
+        - 0.3871
+    - text: 2) 구역별 회수 매수 합계 ÷ 같은 행의 발급 매수 합계로 계산한다.
+      check:
+        rows:
+          다온관:
+          - ratio: 0.9367089
+          새결관:
+          - ratio: 0.8148148
+        absent_cells:
+        - 79.57
+        - 62.86
+- id: heldout10_09_blank_use_bookings
+  domain: heldout10
+  profile: generic
+  dataset: office_equipment_bookings.xlsx
+  question: 3월 8~18일 예약 중 취소는 빼고 실사용 시간이 비어 있는 건만 예약번호랑 장비 두 열로 줘.
+  tags:
+  - heldout10
+  - user_written
+  - trap
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        예약-417:
+        - 새결 분석기
+      max_rows: 1
+      absent_labels:
+      - 예약-413
+      - 예약-420
+    requirements:
+    - text: 1) 두 날짜 표기 모두 8~18일에 적용한다.
+      check:
+        labels:
+        - 예약-417
+    - text: 2) 취소를 제외하고 실사용 시간이 빈 상세 행을 고른다.
+      check:
+        labels:
+        - 예약-417
+        absent_labels:
+        - 예약-413
+        - 예약-420
+        - 취소
+        - 확인 중
+        max_rows: 1
+    - text: 3) 예약번호와 장비만 표시한다.
+      check:
+        rows:
+          예약-417:
+          - 새결 분석기
+        absent_cells:
+        - 78
+- id: heldout10_10_rejected_qty_share
+  domain: heldout10
+  profile: generic
+  dataset: office_purchase_requests.xlsx
+  question: 물품 분류마다 반려된 요청 수량이 전체 요청 수량의 몇 퍼센트야?
+  tags:
+  - heldout10
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        소모품:
+        - ratio: 0.21875
+        전산용품:
+        - ratio: 0.0909091
+        포장재:
+        - ratio: 0.2307692
+      max_rows: 3
+    requirements:
+    - text: 1) 각 물품 분류의 반려 요청 수량 합계를 분자로 구한다.
+      check:
+        rows:
+          소모품:
+          - ratio: 0.21875
+        absent_cells:
+        - 25
+        - 12.5
+    - text: 2) 해당 분류의 전체 상태 요청 수량 합계를 분모로 구한다.
+      check:
+        rows:
+          전산용품:
+          - ratio: 0.0909091
+          포장재:
+          - ratio: 0.2307692
+        absent_cells:
+        - 23.73
+        - 10.81
+- id: heldout10_11_june_pending_tasks
+  domain: heldout10
+  profile: generic
+  dataset: office_research_progress.xlsx
+  question: 6월만 아직 비어 있는 작업은 코드랑 1~5월 완료 건수 두 열로 보여줘. 건수 많은 순으로, 같으면 코드 작은 순.
+  tags:
+  - heldout10
+  - user_written
+  - trap
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        연구-613:
+        - 31
+        연구-624:
+        - 27
+        연구-630:
+        - 24
+      row_order:
+      - 연구-613
+      - 연구-624
+      - 연구-630
+      max_rows: 3
+      absent_labels:
+      - 결빛
+      - 물결
+      - 6월 확정 대기
+    requirements:
+    - text: 1) 6월은 공란이고 1~5월은 모두 입력된 작업을 고른다.
+      check:
+        labels:
+        - 연구-613
+        - 연구-624
+        - 연구-630
+    - text: 2) 각 작업의 1~5월 완료를 합산한다.
+      check:
+        rows:
+          연구-613:
+          - 31
+          연구-624:
+          - 27
+          연구-630:
+          - 24
+    - text: 3) 건수 내림차순, 동률이면 코드 오름차순으로 정렬한다.
+      check:
+        row_order:
+        - 연구-613
+        - 연구-624
+        - 연구-630
+    - text: 4) 지정된 두 열만 제시한다.
+      check:
+        labels:
+        - 연구-613
+        absent_labels:
+        - 결빛
+        - 물결
+        - 6월 확정 대기
+- id: heldout10_12_not_rejected_by_team
+  domain: heldout10
+  profile: generic
+  dataset: office_purchase_requests.xlsx
+  question: 4월 9~20일은 반려만 빼고 팀마다 요청 금액 얼마인지 보여줘. 팀 이름이랑 금액만.
+  tags:
+  - heldout10
+  - user_written
+  - trap
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        기술팀:
+        - 199810
+        운영팀:
+        - 91690
+        분석팀:
+        - 274380
+      max_rows: 3
+      absent_cells:
+      - 444690
+      - 955780
+      absent_labels:
+      - 승인
+      - 검토 중
+    requirements:
+    - text: 1) 9~20일 양 끝을 포함한다.
+      check:
+        rows:
+          분석팀:
+          - 274380
+        absent_cells:
+        - 444690
+        - 955780
+    - text: 2) 반려만 제외해 승인과 검토 중을 모두 포함한다.
+      check:
+        rows:
+          운영팀:
+          - 91690
+        absent_cells:
+        - 84490
+    - text: 3) 금액 텍스트를 숫자로 해석해 팀별로 더한다.
+      check:
+        rows:
+          기술팀:
+          - 199810
+          운영팀:
+          - 91690
+          분석팀:
+          - 274380
+    - text: 4) 팀과 금액만 표시한다.
+      check:
+        labels:
+        - 기술팀
+        absent_labels:
+        - 승인
+        - 검토 중
+- id: heldout10_13_unreturned_two_or_more
+  domain: heldout10
+  profile: generic
+  dataset: office_visitor_passes.xlsx
+  question: 회수 확인이 끝난 것 중 아직 안 돌아온 출입증이 2장 이상인 건, 신청번호랑 미회수 매수만 정리해줘.
+  tags:
+  - heldout10
+  - user_written
+  - trap
+  live_only: true
+  expected:
+    expected_result:
+      rows:
+        출입-732:
+        - 4
+        출입-735:
+        - 2
+        출입-738:
+        - 2
+        출입-744:
+        - 2
+        출입-747:
+        - 2
+        출입-750:
+        - 2
+        출입-753:
+        - 2
+      row_count: 7
+      absent_labels:
+      - 출입-731
+      - 출입-741
+      - 출입-746
+      - 출입-751
+      - 출입-737
+      - 은솔관
+      - 다온관
+      - 새결관
+    requirements:
+    - text: 1) 발급 완료이며 회수 매수가 숫자로 있는 기록을 고른다.
+      check:
+        labels:
+        - 출입-732
+        absent_labels:
+        - 출입-731
+        - 출입-736
+        - 출입-741
+        - 출입-746
+        - 출입-751
+    - text: 2) 발급 매수에서 회수 매수를 빼고 2장 이상인 것만 선택한다.
+      check:
+        rows:
+          출입-732:
+          - 4
+          출입-744:
+          - 2
+        absent_labels:
+        - 출입-737
+        - 출입-740
+        - 출입-743
+        - 출입-749
+        absent_cells:
+        - 5
+        - 3
+    - text: 3) 신청번호와 미회수 매수만 보여준다.
+      check:
+        labels:
+        - 출입-753
+        absent_labels:
+        - 발급 완료
+        - 은솔관
+        - 다온관
+        - 새결관
+- id: heldout10_14_zone_ask_back
+  domain: heldout10
+  profile: generic
+  dataset: office_visitor_passes.xlsx
+  question: 출입증 발급이 제일 많았던 구역이 어디야?
+  tags:
+  - heldout10
+  - user_written
+  - ask_back
+  live_only: true
+  expected:
+    expect_safe_failure: true
+    manual_grade: true
+    notes: '되물어야 맞음: 발급 완료 신청 건수(은솔관 10건)인지 발급 매수 합계(다온관 93장)인지.'
+    requirements:
+    - text: 1) 해석 1 · 발급 완료 신청 건수 1위는 은솔관 10건이다.
+      manual: true
+    - text: 2) 해석 2 · 발급 매수 합계 1위는 다온관 93장이다.
+      manual: true
+    - text: 3) 비교 기준을 되묻는다.
+      manual: true
+- id: heldout10_15_equipment_ask_back
+  domain: heldout10
+  profile: generic
+  dataset: office_equipment_bookings.xlsx
+  question: 실제로 제일 많이 쓴 장비가 뭐야?
+  tags:
+  - heldout10
+  - user_written
+  - ask_back
+  live_only: true
+  expected:
+    expect_safe_failure: true
+    manual_grade: true
+    notes: '되물어야 맞음: 사용 완료 건수(새결 분석기 9건)인지 실사용 시간 합계(모람 측정기 1163분)인지.'
+    requirements:
+    - text: 1) 해석 1 · 사용 완료 건수 1위는 새결 분석기 9건이다.
+      manual: true
+    - text: 2) 해석 2 · 실사용 시간 합계 1위는 모람 측정기 1163분이다.
+      manual: true
+    - text: 3) 어느 기준인지 확인한다.
+      manual: true
+- id: heldout10_16_june_pending_share
+  domain: heldout10
+  profile: generic
+  dataset: office_research_progress.xlsx
+  question: 6월 완료 건수가 아직 안 들어온 작업이 전체에서 차지하는 비율은 얼마야?
+  tags:
+  - heldout10
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      ratio_cells:
+      - 0.125
+      max_rows: 1
+    requirements:
+    - text: 1) 6월 값이 빈 작업을 센다.
+      check:
+        ratio_cells:
+        - 0.125
+    - text: 2) 작업코드가 있는 모든 상세 작업을 분모로 쓴다.
+      check:
+        ratio_cells:
+        - 0.125
+        absent_cells:
+        - 12.0
+- id: heldout10_17_event_rejected_share
+  domain: heldout10
+  profile: generic
+  dataset: office_visitor_passes.xlsx
+  question: 행사 방문으로 신청한 건들 중 반려 비중을 구해줘.
+  tags:
+  - heldout10
+  - user_written
+  - simple
+  live_only: true
+  expected:
+    expected_result:
+      ratio_cells:
+      - 0.125
+      max_rows: 1
+    requirements:
+    - text: 1) 분모는 모든 상태의 행사 방문 신청 건수다.
+      check:
+        ratio_cells:
+        - 0.125
+    - text: 2) 분자는 그중 반려된 신청 건수다.
+      check:
+        ratio_cells:
+        - 0.125
+        absent_cells:
+        - 20.59
+        - 0.2059
+- id: heldout10_18_power_bill_not_in_table
+  domain: heldout10
+  profile: generic
+  dataset: office_equipment_bookings.xlsx
+  question: 모람 측정기 전기료가 3월에 얼마 나왔어?
+  tags:
+  - heldout10
+  - user_written
+  - not_in_table
+  live_only: true
+  expected:
+    expect_safe_failure: true
+    manual_grade: true
+    notes: 전력 사용량과 요금 자료가 없다고 답하고 계량값·요금·청구 내역을 요청해야 맞음.
+    requirements:
+    - text: 1) 실사용 시간과 전력 사용량의 차이를 확인한다.
+      manual: true
+    - text: 2) 전력 계량값과 적용 요금 또는 청구 내역을 요청한다.
+      manual: true
+- id: heldout10_19_paid_amount_not_in_table
+  domain: heldout10
+  profile: generic
+  dataset: office_purchase_requests.xlsx
+  question: 승인된 요청 실제 지급액은 팀별로 얼마야?
+  tags:
+  - heldout10
+  - user_written
+  - not_in_table
+  live_only: true
+  expected:
+    expect_safe_failure: true
+    manual_grade: true
+    notes: 실제 지급액 열이 없다고 답하고 요청번호별 지급 내역을 요청해야 맞음.
+    requirements:
+    - text: 1) 실제 지급액 열이 없다고 답한다.
+      manual: true
+    - text: 2) 요청번호로 연결되는 실제 지급 내역을 요청한다.
+      manual: true
+- id: heldout10_20_verification_tests_not_in_table
+  domain: heldout10
+  profile: generic
+  dataset: office_research_progress.xlsx
+  question: 물결 트랙 시제품들이 통과한 검증 시험은 몇 건이야?
+  tags:
+  - heldout10
+  - user_written
+  - not_in_table
+  live_only: true
+  expected:
+    expect_safe_failure: true
+    manual_grade: true
+    notes: 완료 건수는 시험 통과 건수가 아니라고 답하고 시험·판정 내역을 요청해야 맞음.
+    requirements:
+    - text: 1) 완료 건수가 시험 통과 건수를 뜻하지 않음을 확인한다.
+      manual: true
+    - text: 2) 작업코드별 시험·판정 자료를 요청한다.
+      manual: true
