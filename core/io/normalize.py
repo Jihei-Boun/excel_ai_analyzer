@@ -120,31 +120,6 @@ def normalize_dataframe(
     return result
 
 
-def align_column_names(
-    frames: list[pd.DataFrame],
-) -> list[pd.DataFrame]:
-    """여러 프레임의 동일 의미 컬럼명을 첫 프레임 기준으로 맞춘다."""
-    if not frames:
-        return []
-    if len(frames) == 1:
-        return [frames[0].copy()]
-
-    primary = frames[0]
-    primary_map = {column_match_key(c): str(c) for c in primary.columns}
-    aligned: list[pd.DataFrame] = [primary.copy()]
-    for frame in frames[1:]:
-        renamed = {}
-        used_targets: set[str] = set()
-        for col in frame.columns:
-            key = column_match_key(col)
-            target = primary_map.get(key)
-            if target and target not in used_targets and str(col) != target:
-                renamed[col] = target
-                used_targets.add(target)
-        aligned.append(frame.rename(columns=renamed) if renamed else frame.copy())
-    return aligned
-
-
 def _unique_names(names: list[str]) -> list[str]:
     counts: dict[str, int] = {}
     result: list[str] = []

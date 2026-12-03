@@ -5,7 +5,6 @@ from __future__ import annotations
 import pandas as pd
 
 from core.io.normalize import (
-    align_column_names,
     canonicalize_column_name,
     column_match_key,
     normalize_dataframe,
@@ -43,13 +42,3 @@ def test_suggest_key_columns_prefers_unique_id_like() -> None:
     )
     keys = suggest_key_columns(df)
     assert keys[0] == "항목코드"
-
-
-def test_align_column_names_maps_equivalent_headers() -> None:
-    left = pd.DataFrame({"항목 코드": [1, 2], "금액": [10, 20]})
-    right = pd.DataFrame({"항목_코드": [1, 3], "수량": [5, 7]})
-    left_n = normalize_dataframe(left)
-    right_n = normalize_dataframe(right)
-    aligned = align_column_names([left_n, right_n])
-    assert "항목_코드" in aligned[0].columns
-    assert "항목_코드" in aligned[1].columns

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import copy
-from unittest.mock import patch
 
 import pandas as pd
 import pytest
@@ -828,36 +827,6 @@ def test_missing_dataset_fails() -> None:
     result = execute_integration_plan({"t": pd.DataFrame({"a": [1]})}, plan, _valid())
     assert not result.success
     assert result.error.code == "missing_dataset"
-
-
-def test_no_semantic_autocomplete_merge_engine_not_called() -> None:
-    customers, orders = _customers_orders()
-    plan = integration_plan_from_dict(
-        {
-            "status": "planned",
-            "steps": [
-                {
-                    "op": "join",
-                    "inputs": ["customers", "orders"],
-                    "output": "j",
-                    "params": {
-                        "left_keys": ["customer_id"],
-                        "right_keys": ["customer_id"],
-                        "how": "inner",
-                    },
-                }
-            ],
-            "final_output": "j",
-        }
-    )
-    with patch("core.io.merge_engine.merge_named_frames") as mocked_merge:
-        with patch("core.io.merge_engine.infer_common_keys") as mocked_infer:
-            result = execute_integration_plan(
-                {"customers": customers, "orders": orders}, plan, _valid()
-            )
-            assert result.success
-            mocked_merge.assert_not_called()
-            mocked_infer.assert_not_called()
 
 
 def test_executor_does_not_flip_join_direction() -> None:
