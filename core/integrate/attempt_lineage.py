@@ -80,6 +80,31 @@ def plan_fingerprint(plan: IntegrationPlan | dict[str, Any] | None) -> str | Non
         return None
 
 
+def dataframe_fingerprint(df: Any) -> dict[str, Any] | None:
+    """결과 표의 모양·열·앞 50행 해시. 관찰용이며 정답 판정이 아니다."""
+    import pandas as pd
+
+    if not isinstance(df, pd.DataFrame):
+        return None
+    cols = [str(c) for c in df.columns.tolist()]
+    dtypes = {str(c): str(df[c].dtype) for c in df.columns}
+    nulls = {str(c): int(df[c].isna().sum()) for c in df.columns}
+    try:
+        sample = df.head(50).copy()
+        for c in sample.columns:
+            sample[c] = sample[c].astype(str)
+        digest = hashlib.sha256(sample.to_csv(index=False).encode("utf-8")).hexdigest()[:24]
+    except Exception:  # noqa: BLE001
+        digest = None
+    return {
+        "shape": [int(df.shape[0]), int(df.shape[1])],
+        "columns": cols,
+        "dtypes": dtypes,
+        "null_counts": nulls,
+        "content_hash_head50": digest,
+    }
+
+
 def compact_result_fingerprint(result_fp: dict[str, Any] | None) -> str | None:
     """Privacy-conscious compact hash from existing structural fingerprint dict."""
     if not isinstance(result_fp, dict):

@@ -317,7 +317,7 @@ def run_integration_pipeline_semantic_experimental(
     if lineage is not None and verified_attempt is not None:
         try:
             from core.integrate.attempt_lineage import compact_result_fingerprint as _cfp
-            from core.shadow.fingerprint import dataframe_fingerprint
+            from core.integrate.attempt_lineage import dataframe_fingerprint
 
             fo = getattr(base, "final_output", None)
             fp_src = dataframe_fingerprint(fo) if isinstance(fo, pd.DataFrame) else None

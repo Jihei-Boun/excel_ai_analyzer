@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from core.shadow.config import load_shadow_config
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -55,9 +54,6 @@ def test_production_routers_unchanged_by_application_layer() -> None:
     assert "render_chat_panel" in app
     assert "core.application" not in app
 
-
-def test_shadow_remains_off() -> None:
-    assert load_shadow_config().enabled is False
 
 
 def test_candidate_pipeline_not_wired_into_route_multi() -> None:

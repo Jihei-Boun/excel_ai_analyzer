@@ -334,13 +334,3 @@ def test_m1_payload_gains_row_count_columns() -> None:
     assert new["observed_result"]["columns"]
     assert "planner_claims" in new
     assert "cross_file_understanding" not in new
-
-
-def test_shadow_still_off() -> None:
-    import os
-
-    assert os.environ.get("MULTI_SHADOW_ENABLED") in {None, "", "false", "0"}
-    from core.shadow.config import load_shadow_config
-
-    cfg = load_shadow_config()
-    assert cfg.enabled is False
