@@ -12,14 +12,12 @@ from __future__ import annotations
 import argparse
 import dataclasses
 import json
-import os
 import traceback
 from pathlib import Path
 from typing import Any, Callable
 
 import pandas as pd
 
-from core.analysis import step_engine
 from tests.benchmark import DATASETS_DIR, RESULTS_DIR
 from tests.benchmark.evaluate import (
     classify_failure,
@@ -487,25 +485,19 @@ def run_suite(
     datasets_dir: Path | None = None,
     save: bool = True,
     profile_override: str | None = None,
-    engine: str = "plan",
+    engine: str = "step",
 ) -> dict[str, Any]:
-    """engine="step"이면 앱 스위치(EXCEL_ANALYZER_ENGINE=step)를 켠 채로 돌린다."""
-    previous = os.environ.get(step_engine.ENGINE_ENV)
-    os.environ[step_engine.ENGINE_ENV] = engine
-    try:
-        summary = _run_suite(
-            live=live,
-            domains=domains,
-            base_url=base_url,
-            model=model,
-            datasets_dir=datasets_dir,
-            profile_override=profile_override,
-        )
-    finally:
-        if previous is None:
-            os.environ.pop(step_engine.ENGINE_ENV, None)
-        else:
-            os.environ[step_engine.ENGINE_ENV] = previous
+    """앱과 같은 경로로 문항을 돌린다. 분석 질문은 새 엔진(step)이 답한다."""
+    if engine != "step":
+        raise ValueError("기존 엔진(plan)은 한 파일 질문에서 빠졌다. engine은 step만 된다.")
+    summary = _run_suite(
+        live=live,
+        domains=domains,
+        base_url=base_url,
+        model=model,
+        datasets_dir=datasets_dir,
+        profile_override=profile_override,
+    )
     summary["engine"] = engine
     if save:
         path = save_summary(summary, RESULTS_DIR)
@@ -565,12 +557,6 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--compare", default=None, help="Compare against a previous summary JSON")
     parser.add_argument("--no-save", action="store_true")
     parser.add_argument("--profile", default=None, help="Run every case with this profile (e.g. generic)")
-    parser.add_argument(
-        "--engine",
-        choices=["plan", "step"],
-        default="plan",
-        help="Analysis engine: plan (current) or step (EXCEL_ANALYZER_ENGINE=step)",
-    )
     args = parser.parse_args(argv)
 
     if args.compare and not (args.deterministic or args.live):
@@ -594,7 +580,6 @@ def main(argv: list[str] | None = None) -> int:
         model=args.model,
         save=not args.no_save,
         profile_override=args.profile,
-        engine=args.engine,
     )
     overall = summary.get("overall") or {}
     print(

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import pandas as pd
-import pytest
 
 from core.aggregates import (
     build_context_aggregate_table,
@@ -32,13 +31,7 @@ from core.filter.value_filter import (
     is_metric_aggregate_request,
     resolve_filter_source,
 )
-from core.analysis import step_engine
 
-
-@pytest.fixture(autouse=True)
-def _old_engine(monkeypatch):
-    """이 파일은 기존 엔진(계획 한 번에 세우기)의 경로를 검사한다. 기본은 단계별 엔진이라 기존 엔진으로 고정한다."""
-    monkeypatch.setenv(step_engine.ENGINE_ENV, "plan")
 
 
 def _sample_df() -> pd.DataFrame:
@@ -188,38 +181,6 @@ def test_filter_numeric_code_value() -> None:
     assert detail is not None
     assert detail[0] == "비용명"
     assert detail[1] == "121"
-
-
-def test_run_analysis_filters_before_list_seed(monkeypatch) -> None:
-    """리스트 요청이라도 값 필터가 리스트 시드보다 먼저 적용된다.
-
-    Phase 2: Planner가 실패(None)한 뒤 legacy value_match fallback.
-    """
-    from core.analysis import analyzer as analyzer_mod
-
-    df = pd.DataFrame(
-        {
-            "비용명": [121, 201, 142],
-            "항목": ["A", "B", "C"],
-        }
-    )
-    prompt = "비용명이 121인 것만 리스트로 뽑아줘"
-
-    def _fail_chat(*_args, **_kwargs):
-        raise AssertionError("값 필터로 충분하면 LLM chat을 호출하면 안 됨")
-
-    monkeypatch.setattr(analyzer_mod, "chat", _fail_chat)
-    monkeypatch.setattr(analyzer_mod, "try_analysis_pipeline", lambda *_a, **_k: None)
-    result, summary, _meta = analyzer_mod.run_analysis(
-        df,
-        prompt,
-        base_url="http://localhost",
-        model="dummy",
-    )
-    assert isinstance(result, pd.DataFrame)
-    assert len(result) == 1
-    assert int(result.iloc[0]["비용명"]) == 121
-    assert "값 일치" in summary
 
 
 def test_build_filter_summary_includes_label_rows_and_column() -> None:
@@ -633,39 +594,6 @@ def test_groupby_shortcut_skips_topn_ranking_prompt() -> None:
     )
     result = build_groupby_aggregate_table(df, "상위 3개 매출 지역 보여줘")
     assert result is None
-
-
-def test_pivot_request_does_not_use_shortcut(monkeypatch) -> None:
-    """피벗 질의는 단축 경로 없이 LLM chat으로 보낸다."""
-    import core.analysis.analyzer as analyzer_mod
-
-    df = pd.DataFrame(
-        {
-            "비목분류": ["내부인건비", "", "소 계"],
-            "비용명_2": ["내부인건비", "계약직내부인건비", ""],
-            "집행계_합계": [10, 20, 30],
-        }
-    )
-    called: dict[str, object] = {}
-
-    def _fake_chat(frame, prompt, **kwargs):
-        called["prompt"] = prompt
-        return (
-            pd.DataFrame({"비목분류": ["내부인건비"], "내부인건비": [10]}),
-            "ok",
-            {},
-        )
-
-    monkeypatch.setattr(analyzer_mod, "chat", _fake_chat)
-    monkeypatch.setattr(analyzer_mod, "try_analysis_pipeline", lambda *_a, **_k: None)
-    result, _summary, _meta = analyzer_mod.run_analysis(
-        df,
-        "비목분류와 비용명을 교차해서 집행계를 피벗해줘",
-        base_url="http://localhost",
-        model="dummy",
-    )
-    assert called.get("prompt") is not None
-    assert isinstance(result, pd.DataFrame)
 
 
 def test_schema_hints_expose_compound_metric_without_rewrite() -> None:

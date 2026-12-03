@@ -4,7 +4,7 @@ Phase 5 우선순위
 ----------------
 1. 질문 종류(LLM 판정) → 요약·빈 칸 행·품질·구조·열 의미는 정해진 처리기
 2. Chart-only display (분석 우회 없음; 표+차트는 아래)
-3. Analysis Pipeline (run_analysis: Planner → retrieval → simple groupby → PandasAI)
+3. 분석 질문 → run_analysis (새 엔진)
 
 Router는 비교/비율/순위 등 분석 *방법*을 고르지 않는다.
 """
@@ -15,13 +15,11 @@ from typing import Callable
 
 import pandas as pd
 
-from core.aggregates import scalar_to_context_table
 from core.analysis.analyzer import run_analysis
 from core.display.chart_utils import generate_fallback_chart
 from core.summary.file_summary import build_file_summary
 from core.routing.prompt_intent import (
     _expects_plot,
-    detect_aggregate_op,
     wants_table_and_chart,
 )
 from core.schema.quality import build_quality_outcome
@@ -35,10 +33,7 @@ from core.routing.request_kind import (
     classify_request,
 )
 from core.routing.route_helpers import (
-    _attach_filter_summary_meta,
-    _context_updates_from_filter,
     _merge_analysis_meta,
-    postprocess_table_result,
     resolve_chart_table,
 )
 from core.routing.route_types import SingleRouteOutcome
@@ -196,150 +191,25 @@ def _route_analysis(
                     meta={"chart_path": chart_path},
                 )
 
-    # ------------------------------------------------------------------
-    # Analytical request → Analysis Pipeline
-    #   내부: Planner → retrieval → legacy_simple_groupby → PandasAI
-    # ------------------------------------------------------------------
+    # 분석 질문 → 새 엔진
     result, summary, analysis_meta = run_analysis(
         source_df,
         prompt,
         base_url=base_url,
         model=model,
         profile_name=profile_name,
-        skip_aggregate_shortcuts=False,
     )
-    if analysis_meta.get("engine") == "step":
-        # 단계별 엔진의 답은 그대로 보여준다. 아래 후처리(합계 행 빼기, 원본 순서 복원,
-        # 빈 결과면 전체 표로 다시 묻기)는 질문 단어로 판단하는 옛 경로용이라 거치지 않는다.
-        # 답 표가 다음 질문의 분석 범위가 되지도 않는다.
-        return SingleRouteOutcome(
-            reply=summary,
-            dataframe=result,
-            meta=analysis_meta,
-            keep_as_filter=False,
-            replace_selection=False,
-        )
-
-    reset_filter = False
-    if (
-        isinstance(result, pd.DataFrame)
-        and result.empty
-        and source_df is not full_df
-        and len(full_df) > 0
-    ):
-        result, summary, analysis_meta = run_analysis(
-            full_df,
-            prompt,
-            base_url=base_url,
-            model=model,
-            profile_name=profile_name,
-            skip_aggregate_shortcuts=False,
-        )
-        if isinstance(result, pd.DataFrame) and not result.empty:
-            reset_filter = True
-
     if analysis_meta.get("chart_path"):
         return SingleRouteOutcome(
             reply=summary or "차트 결과를 생성했습니다.",
             dataframe=None,
             meta=_merge_analysis_meta({}, analysis_meta),
         )
-
-    aggregation = analysis_meta.get("aggregation") or {}
-    agg_op = aggregation.get("operation")
-    is_legacy_aggregate = agg_op in {
-        "groupby",
-        "legacy_simple_groupby_fallback",
-        "context_aggregate",
-        "context",
-    }
-    is_analysis_plan = agg_op == "analysis_plan"
-
-    if isinstance(result, pd.DataFrame):
-        result = result.reset_index(drop=True)
-        ctx_label, filter_summary = _context_updates_from_filter(full_df, prompt, result)
-        result, summary, meta = postprocess_table_result(
-            result,
-            prompt,
-            summary,
-            source_df=source_df,
-        )
-        meta = _merge_analysis_meta(meta, analysis_meta)
-        is_filter = detect_aggregate_op(prompt) is None
-        # 구조화 분석·레거시 집계 결과는 필터 잠금/비목 일치 배지 대상이 아니다.
-        if (
-            analysis_meta.get("comparison")
-            or analysis_meta.get("aggregate_sources")
-            or analysis_meta.get("correlation")
-            or analysis_meta.get("vs_mean")
-            or is_analysis_plan
-            or is_legacy_aggregate
-        ):
-            is_filter = False
-            ctx_label = None
-            filter_summary = None
-        if is_filter:
-            meta, fs = _attach_filter_summary_meta(
-                meta,
-                prompt=prompt,
-                result=result,
-                full_df=full_df,
-            )
-            if fs and not filter_summary:
-                filter_summary = fs
-        return SingleRouteOutcome(
-            reply=summary,
-            dataframe=result,
-            meta=meta,
-            keep_as_filter=is_filter,
-            # 투영/집계 결과표를 다음 질문 분석 범위로 남기지 않는다.
-            replace_selection=bool(is_filter),
-            update_context_label=ctx_label if is_filter else None,
-            update_filter_summary=filter_summary if is_filter else None,
-            reset_filter=reset_filter,
-            filter_auto_reset=reset_filter,
-            remember_aggregate=is_legacy_aggregate,
-            aggregate_prompt=prompt if is_legacy_aggregate else None,
-        )
-
-    meta = _merge_analysis_meta({}, analysis_meta)
-    if meta.get("chart_path"):
-        return SingleRouteOutcome(
-            reply=summary or "차트 결과를 생성했습니다.",
-            dataframe=None,
-            meta=meta,
-        )
-
-    if detect_aggregate_op(prompt) is not None:
-        table = scalar_to_context_table(
-            result,
-            prompt,
-            source_df,
-            context_label=context_label,
-        )
-        if table is not None:
-            return SingleRouteOutcome(
-                reply=summary or f"{context_label or '합계'} 집계 결과",
-                dataframe=table,
-                meta=meta,
-                keep_as_filter=False,
-                replace_selection=False,
-            )
-
-    # 긴 문자열 답변은 metric이 아니라 채팅 메시지로만 표시
-    if isinstance(result, str):
-        text = result.strip()
-        return SingleRouteOutcome(
-            reply=text or summary,
-            dataframe=None,
-            meta=meta,
-        )
-
+    # 새 엔진의 답은 그대로 보여준다. 답 표가 다음 질문의 분석 범위가 되지는 않는다.
     return SingleRouteOutcome(
         reply=summary,
-        dataframe=None,
-        meta=meta,
-        clear_operation=False,
-        set_operation_result=result,
-        operation_name="PandasAI",
+        dataframe=result,
+        meta=analysis_meta,
+        keep_as_filter=False,
+        replace_selection=False,
     )

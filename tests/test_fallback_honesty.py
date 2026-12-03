@@ -7,16 +7,9 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from core.analysis import analyzer as analyzer_mod
 from core.application import analyze_excel
 from tests.application_support import base_request, write_table
-from core.analysis import step_engine
 
-
-@pytest.fixture(autouse=True)
-def _old_engine(monkeypatch):
-    """이 파일은 기존 엔진(계획 한 번에 세우기)의 경로를 검사한다. 기본은 단계별 엔진이라 기존 엔진으로 고정한다."""
-    monkeypatch.setenv(step_engine.ENGINE_ENV, "plan")
 
 
 def _budget() -> pd.DataFrame:
@@ -41,41 +34,6 @@ def _exhausted(errors: list[str]):
         return None
 
     return fake_pipeline
-
-
-def test_rate_without_operands_asks_instead_of_pandasai(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        analyzer_mod,
-        "try_analysis_pipeline",
-        _exhausted(["missing_ratio_composition: The request appears to need a rate"]),
-    )
-    monkeypatch.setattr(
-        analyzer_mod,
-        "chat",
-        lambda *_a, **_k: (_ for _ in ()).throw(AssertionError("no pandasai")),
-    )
-    result, reply, meta = analyzer_mod.run_analysis(
-        _budget(), "비목분류별 집행률을 구해줘", base_url="http://localhost", model="dummy"
-    )
-    assert isinstance(result, pd.DataFrame) and result.empty
-    assert "대비" in reply
-    assert meta["fallback_reason"] == "rate_needs_operands"
-
-
-def test_other_plan_failures_still_reach_pandasai(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(
-        analyzer_mod, "try_analysis_pipeline", _exhausted(["misused_top_per_group: x"])
-    )
-    monkeypatch.setattr(
-        analyzer_mod,
-        "chat",
-        lambda *_a, **_k: (pd.DataFrame({"x": [1]}), "pandasai", {"source": "pandasai"}),
-    )
-    _, reply, meta = analyzer_mod.run_analysis(
-        _budget(), "복잡한 비표준 교차 피벗을 만들어줘", base_url="http://localhost", model="dummy"
-    )
-    assert reply == "pandasai"
-    assert meta["fallback_reason"] == "pandasai_final_fallback"
 
 
 def _respond(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, outcome) -> dict:

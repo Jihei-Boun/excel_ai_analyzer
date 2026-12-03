@@ -1,6 +1,6 @@
-"""시제품: LLM이 표를 보면서 한 단계씩 일하는 엔진.
+"""새 엔진: LLM이 표를 보면서 한 단계씩 일한다. 앱의 분석 질문은 이 엔진이 답한다.
 
-앱과 분리된 실험이다. 한 번에 계획을 다 쓰는 대신, 모델이 매 단계 하나의 행동을 고르고
+한 번에 계획을 다 쓰는 대신, 모델이 매 단계 하나의 행동을 고르고
 코드가 실행해 중간 표를 돌려준다. 모델은 그 결과를 보고 다음 단계를 정한다.
 
 행동 (JSON 한 개):
@@ -8,6 +8,7 @@
   {"action": "python", "code": "...", "save_as": "<새 표 이름>", "why": "..."}
       code 안에서 tables[...] 로 표를 읽고, 마지막에 result 에 DataFrame 을 넣는다.
   {"action": "answer", "table": "<이름>", "note": "..."}
+  {"action": "ask", "message": "..."}   되묻기·자료 없음: 표 없이 사용자에게 할 말만 돌려준다.
 
 코드가 하는 일은 실행과 사실 확인(행 수 변화, 빈 결과, 오류)을 알려 주는 것뿐이다.
 """
@@ -15,7 +16,6 @@
 from __future__ import annotations
 
 import json
-import os
 import re
 import time
 import traceback
@@ -266,14 +266,7 @@ def ollama_chat(model: str, base_url: str = "http://localhost:11434", timeout: i
     return _chat
 
 
-ENGINE_ENV = "EXCEL_ANALYZER_ENGINE"
-
 NOT_FOUND_REPLY = "단계 한도 안에 답을 찾지 못했습니다. 질문을 더 구체적으로 바꿔 다시 물어봐 주세요."
-
-
-def enabled() -> bool:
-    """분석 질문은 기본으로 이 엔진이 맡는다. EXCEL_ANALYZER_ENGINE=plan 이면 기존 엔진(계획 한 번에 세우기)."""
-    return os.environ.get(ENGINE_ENV, "").strip().lower() != "plan"
 
 
 def answer_for_app(

@@ -24,22 +24,11 @@ def _fake_model(replies: list[dict]):
 
 @pytest.fixture
 def step_on(monkeypatch):
-    monkeypatch.setenv(step_engine.ENGINE_ENV, "step")
     return monkeypatch
 
 
 def _analyze(prompt: str = "부서별 합계"):
     return analyzer.run_analysis(DF, prompt, base_url="http://x", model="m")
-
-
-def test_step_engine_is_the_default(monkeypatch) -> None:
-    monkeypatch.delenv(step_engine.ENGINE_ENV, raising=False)
-    assert step_engine.enabled()
-
-
-def test_plan_turns_back_to_the_old_engine(monkeypatch) -> None:
-    monkeypatch.setenv(step_engine.ENGINE_ENV, "plan")
-    assert not step_engine.enabled()
 
 
 def test_answer_comes_back_with_group_labels_as_a_column(step_on) -> None:
