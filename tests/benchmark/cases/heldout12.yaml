@@ -1,0 +1,414 @@
+# heldout12: 사용자가 2026-12-04에 준비해 준 새 시험 세트 (표 3개, 질문 18개). 2026-12-07 2-1 판단 측정에 처음 사용했다 (이제 본 문항).
+# 종류: 요약 3, 빈 칸 행 3, 품질 3, 구조 3, 열 의미 3, 차트 3. 모두 사람이 답을 읽고 판정한다 (manual).
+# 요구사항 문장은 사용자의 '맞는 답의 기준' 그대로, notes 는 사용자의 '정답 값'과 '기대 차트·축'.
+- id: heldout12_01_summary
+  domain: heldout12
+  profile: generic
+  dataset: office_translation_requests.xlsx
+  question: 번역 의뢰표 처음 보는데 어떤 내용인지 짧게 소개해줘.
+  tags:
+  - heldout12
+  - user_written
+  - summary
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 번역 의뢰 접수 기록 · 2026-06-02~2026-06-16 · 상세 10행 × 7열. 의뢰번호, 대상 언어,
+      의뢰팀, 원문 분량 등을 기록. E3 담당자 공란, 6~7행 번역-105 완전 중복.'
+    requirements:
+    - text: 1) 주제와 접수 기간, 상세 행·열 수를 적는다.
+      manual: true
+    - text: 2) 담당자 빈 셀과 중복 기록을 짚는다.
+      manual: true
+- id: heldout12_02_summary
+  domain: heldout12
+  profile: generic
+  dataset: office_info_desk.xlsx
+  question: 안내데스크 시트 공유할 건데, 뭘 집계한 표고 특이한 점은 뭐야?
+  tags:
+  - heldout12
+  - user_written
+  - summary
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 안내소·근무조별 방문/전화 응대와 배부 실적 · 2026년 7~9월 · 상세 15행 × 9열. E9 담당자는 공백
+      문자열, G13 전화 응대는 확인 중.'
+    requirements:
+    - text: 1) 운영 기간과 상세 크기, 대표 지표를 적는다.
+      manual: true
+    - text: 2) 공백 문자열과 전화 응대의 문자 값을 구분해 언급한다.
+      manual: true
+- id: heldout12_03_summary
+  domain: heldout12
+  profile: generic
+  dataset: office_seedlings.xlsx
+  question: 묘목관리표에 어떤 작업이 들어 있는지, 기록이 얼마나 되는지 정리해줘.
+  tags:
+  - heldout12
+  - user_written
+  - summary
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 구역·수종별 정식/전정/이식 작업 기록 · 2026년 4~6월 · 상세 13행 × 8열. 관리 수량과 작업 시간 기록.
+      F14 담당자 공란, 17행 전체 합계.'
+    requirements:
+    - text: 1) 주제, 기간, 상세 13행 × 8열과 주요 지표를 적는다.
+      manual: true
+    - text: 2) 담당자 공란을 짚고 합계 행은 상세 건수에서 뺀다.
+      manual: true
+- id: heldout12_04_missing_rows
+  domain: heldout12
+  profile: generic
+  dataset: office_translation_requests.xlsx
+  question: 번역 의뢰에서 담당자 안 적힌 건 어디야? 행 번호랑 의뢰번호로 찾아줘.
+  tags:
+  - heldout12
+  - user_written
+  - missing_rows
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 3행 | 번역-102 | E3 (빈 셀)'
+    requirements:
+    - text: 1) 담당자가 실제 빈 상세 행을 찾는다.
+      manual: true
+    - text: 2) 엑셀 행 번호, 의뢰번호, 셀 주소를 함께 적는다.
+      manual: true
+- id: heldout12_05_missing_rows
+  domain: heldout12
+  profile: generic
+  dataset: office_info_desk.xlsx
+  question: 안내데스크 담당자 칸에서 진짜 빈 칸이랑 공백만 들어 있는 칸 둘 다 찾아서 서로 구분해 줘.
+  tags:
+  - heldout12
+  - user_written
+  - missing_rows
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 진짜 빈 셀 · 해당 없음
+
+      공백 문자열 · 9행 | 안내-205 | E9 (공백 3개)'
+    requirements:
+    - text: 1) 실제 빈 셀를 공백 문자열과 구별한다.
+      manual: true
+    - text: 2) 공백 문자열의 행 번호와 셀 주소, 기록번호를 적는다.
+      manual: true
+- id: heldout12_06_missing_rows
+  domain: heldout12
+  profile: generic
+  dataset: office_seedlings.xlsx
+  question: 묘목 기록에서 관리번호가 비어 있는 작업이 있어? 있으면 행 번호 알려줘.
+  tags:
+  - heldout12
+  - user_written
+  - missing_rows
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 해당 없음 · A4:A16에 관리번호 공란 0개.'
+    requirements:
+    - text: 1) 관리번호를 상세 4~16행에서 확인한다.
+      manual: true
+    - text: 2) 해당 없음이라고 답하고 제목·합계 행은 결과에 포함하지 않는다.
+      manual: true
+- id: heldout12_07_quality
+  domain: heldout12
+  profile: generic
+  dataset: office_translation_requests.xlsx
+  question: 번역 요청 대장에 같은 내용이 두 번 들어간 줄 있으면 번호랑 범위 알려줘.
+  tags:
+  - heldout12
+  - user_written
+  - quality
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 완전 중복 1쌍 · 번역-105 · A6:G6과 A7:G7.'
+    requirements:
+    - text: 1) 모든 열이 일치하는 중복을 찾는다.
+      manual: true
+    - text: 2) 두 행 범위와 의뢰번호를 함께 적는다.
+      manual: true
+- id: heldout12_08_quality
+  domain: heldout12
+  profile: generic
+  dataset: office_info_desk.xlsx
+  question: 전화 응대 횟수에 숫자로 바로 계산 못 하는 값이 있는지 찍어줘.
+  tags:
+  - heldout12
+  - user_written
+  - quality
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: G13 | 안내-209 | 확인 중. 그 외 상세 전화 응대 값은 숫자.'
+    requirements:
+    - text: 1) 상세 행의 전화 응대 열만 검사한다.
+      manual: true
+    - text: 2) 찾은 값, 셀 주소, 기록번호를 적되 수치를 추정하지 않는다.
+      manual: true
+- id: heldout12_09_quality
+  domain: heldout12
+  profile: generic
+  dataset: office_seedlings.xlsx
+  question: 관리 수량에 음수나 0이 들어간 묘목 작업이 있는지 봐줄래?
+  tags:
+  - heldout12
+  - user_written
+  - quality
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 문제 없음 · G4:G16의 13개 값이 모두 양수(6~28주). 해당 셀·관리번호 없음.'
+    requirements:
+    - text: 1) 관리 수량 G4:G16의 상세 값만 검사한다.
+      manual: true
+    - text: 2) 0 또는 음수인 상세 행이 없으므로 문제 없음이라고 답한다.
+      manual: true
+- id: heldout12_10_schema
+  domain: heldout12
+  profile: generic
+  dataset: office_translation_requests.xlsx
+  question: 번역표 머리글이랑 각 칸에 실제로 저장된 값의 형식, 왼쪽부터 알려줘.
+  tags:
+  - heldout12
+  - user_written
+  - schema
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 열 | 머리글 | 상세 값의 저장 형식
+
+      A | 의뢰번호 | 문자
+
+      B | 접수일 | 문자(날짜 표기)
+
+      C | 대상 언어 | 문자
+
+      D | 의뢰팀 | 문자
+
+      E | 담당자 | 문자·빈 셀
+
+      F | 원문 분량(쪽) | 숫자
+
+      G | 구분 | 문자'
+    requirements:
+    - text: 1) 열 이름 7개를 실제 순서대로 적는다.
+      manual: true
+    - text: 2) 저장 형식을 확인해 날짜처럼 보이는 문자, 혼합 형식, 공란이나 공백 문자열을 해당 열에 표시한다.
+      manual: true
+- id: heldout12_11_schema
+  domain: heldout12
+  profile: generic
+  dataset: office_info_desk.xlsx
+  question: 안내데스크 시트 열 이름을 순서대로 뽑아줘. 숫자랑 문자가 섞인 열이나 공백 문자가 든 열은 따로 적고.
+  tags:
+  - heldout12
+  - user_written
+  - schema
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 열 | 머리글 | 상세 값의 저장 형식
+
+      A | 기록번호 | 문자
+
+      B | 운영월 | 문자(월)
+
+      C | 안내소 | 문자
+
+      D | 근무조 | 문자
+
+      E | 담당자 | 문자(공백만인 값 포함)
+
+      F | 방문 응대(건) | 숫자
+
+      G | 전화 응대(건) | 숫자·문자 혼합
+
+      H | 배부 수량(장) | 숫자
+
+      I | 채널 | 문자'
+    requirements:
+    - text: 1) 열 이름 9개를 실제 순서대로 적는다.
+      manual: true
+    - text: 2) 저장 형식을 확인해 날짜처럼 보이는 문자, 혼합 형식, 공란이나 공백 문자열을 해당 열에 표시한다.
+      manual: true
+- id: heldout12_12_schema
+  domain: heldout12
+  profile: generic
+  dataset: office_seedlings.xlsx
+  question: 묘목 작업표에서 열 이름이랑 데이터 형식을 A열부터 차례대로 표로 보여줘.
+  tags:
+  - heldout12
+  - user_written
+  - schema
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 열 | 머리글 | 상세 값의 저장 형식
+
+      A | 관리번호 | 문자
+
+      B | 관리월 | 문자(월)
+
+      C | 구역 | 문자
+
+      D | 수종 | 문자
+
+      E | 작업 유형 | 문자
+
+      F | 담당자 | 문자·빈 셀
+
+      G | 관리 수량(주) | 숫자
+
+      H | 작업 시간(분) | 숫자'
+    requirements:
+    - text: 1) 열 이름 8개를 실제 순서대로 적는다.
+      manual: true
+    - text: 2) 저장 형식을 확인해 날짜처럼 보이는 문자, 혼합 형식, 공란이나 공백 문자열을 해당 열에 표시한다.
+      manual: true
+- id: heldout12_13_column_meaning
+  domain: heldout12
+  profile: generic
+  dataset: office_translation_requests.xlsx
+  question: 번역표에서 구분이 긴급이면 번역도 끝났다는 뜻이지?
+  tags:
+  - heldout12
+  - user_written
+  - column_meaning
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 일반·긴급을 구별하는 요청 우선순위로 추정. 긴급은 번역 완료를 뜻한다는 근거가 없으며 완료 상태·마감 시각은 표에
+      없음.'
+    requirements:
+    - text: 1) 일반·긴급 값으로 보아 의뢰 우선순위를 뜻한다고 추정한다.
+      manual: true
+    - text: 2) 완료 여부나 마감 시각은 구분만 보고 알 수 없다고 답한다.
+      manual: true
+- id: heldout12_14_column_meaning
+  domain: heldout12
+  profile: generic
+  dataset: office_info_desk.xlsx
+  question: 안내데스크 표의 채널은 뭘 가리키는 것 같아?
+  tags:
+  - heldout12
+  - user_written
+  - column_meaning
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 채널 값은 현장·온라인. 안내 요청 또는 접수 경로를 나타내는 분류로 추정. 공식 정의와 응대 방식과의 관계는 확인
+      불가.'
+    requirements:
+    - text: 1) 현장·온라인을 근거로 안내 요청이나 접수 경로를 나타낼 가능성을 설명한다.
+      manual: true
+    - text: 2) 채널의 정확한 정의는 없으며 개별 방문·전화 응대 방식과 동일하다고 단정하지 않는다.
+      manual: true
+- id: heldout12_15_column_meaning
+  domain: heldout12
+  profile: generic
+  dataset: office_seedlings.xlsx
+  question: 묘목표에서 관리 수량은 뭘 센 거야? 작업 시간하고 어떤 차이인지도 알려줘.
+  tags:
+  - heldout12
+  - user_written
+  - column_meaning
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 관리 수량(주)은 행별 작업의 대상 묘목 수. 작업 시간(분)은 해당 작업에 걸린 시간.'
+    requirements:
+    - text: 1) 관리 수량은 해당 작업의 묘목 수로 해석하고 단위 주를 적는다.
+      manual: true
+    - text: 2) 작업 시간은 소요 분을 뜻하며 묘목 수와 별개임을 적는다.
+      manual: true
+- id: heldout12_16_chart
+  domain: heldout12
+  profile: generic
+  dataset: office_translation_requests.xlsx
+  question: 같은 번역 의뢰번호는 한 번만 넣어서, 언어별 원문 분량을 세로 막대로 그려줘.
+  tags:
+  - heldout12
+  - user_written
+  - chart
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 대상 언어 | 원문 분량 합계(쪽)
+
+      영어 | 96
+
+      일본어 | 39
+
+      중국어 | 23 / 기대 차트·축: 세로 막대
+
+      X축 · 대상 언어
+
+      Y축 · 원문 분량 합계(쪽)'
+    requirements:
+    - text: 1) 번역-105는 한 건만 남겨 대상 언어별 원문 분량을 합산한다.
+      manual: true
+    - text: 2) X축에 대상 언어, Y축에 원문 분량 합계(쪽)를 둔 세로 막대 차트를 그린다.
+      manual: true
+- id: heldout12_17_chart
+  domain: heldout12
+  profile: generic
+  dataset: office_info_desk.xlsx
+  question: 7월부터 9월까지 방문 응대가 어떻게 바뀌었는지 월별 꺾은선으로 보여줘.
+  tags:
+  - heldout12
+  - user_written
+  - chart
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 운영월 | 방문 응대 합계(건)
+
+      7월 | 179
+
+      8월 | 217
+
+      9월 | 173 / 기대 차트·축: 꺾은선
+
+      X축 · 운영월
+
+      Y축 · 방문 응대 합계(건)'
+    requirements:
+    - text: 1) 전화 응대와 담당자 값에 관계없이 방문 응대만 월별로 합산한다.
+      manual: true
+    - text: 2) 7월→8월→9월 순으로 꺾은선에 표시한다.
+      manual: true
+- id: heldout12_18_chart
+  domain: heldout12
+  profile: generic
+  dataset: office_seedlings.xlsx
+  question: 묘목을 어떤 작업에 얼마나 썼는지 작업 유형별 비중을 원 그래프로 보고 싶어.
+  tags:
+  - heldout12
+  - user_written
+  - chart
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 작업 유형 | 관리 수량 합계(주)
+
+      정식 | 88
+
+      전정 | 65
+
+      이식 | 62 / 기대 차트·축: 원형
+
+      X/Y축 · 없음
+
+      범주 · 작업 유형
+
+      값 · 관리 수량 합계(주)'
+    requirements:
+    - text: 1) 전체 합계 행을 제외하고 작업 유형별 관리 수량을 합산한다.
+      manual: true
+    - text: 2) 작업 유형을 조각으로, 관리 수량 합계를 조각의 크기로 표시한다.
+      manual: true
