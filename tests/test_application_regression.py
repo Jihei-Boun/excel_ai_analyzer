@@ -47,13 +47,12 @@ def test_production_routers_unchanged_by_application_layer() -> None:
     assert "try_integrate_pipeline" in multi
     chat = _read("ui", "chat.py")
     assert "process_user_prompt" in chat
-    assert "route_single_prompt" in chat
+    assert "from core.answer import ask" in chat
     assert "route_multi_prompt" in chat
     assert "from core.application" not in chat
     app = _read("app.py")
     assert "render_chat_panel" in app
     assert "core.application" not in app
-
 
 
 def test_candidate_pipeline_not_wired_into_route_multi() -> None:

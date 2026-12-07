@@ -57,39 +57,12 @@ def _load_dataset(name: str, datasets_dir: Path, *, app_loader: bool = False) ->
 def _route_like_app(
     df: pd.DataFrame, question: str, *, base_url: str, model: str, profile_name: str
 ) -> tuple[Any, str, dict]:
-    """웹 앱·headless와 같은 route_single_prompt로 실행하고, 분석 메타는 따로 잡아 둔다.
+    """웹 앱·CLI와 같은 입구(core.answer.ask)로 실행한다. profile_name은 더 쓰지 않는다."""
+    from core.answer import ask
 
-    route_single_prompt는 사용자 응답용 메타만 남기므로 경로 관측용 analysis_meta를
-    run_analysis 호출에서 가로챈다. 결과 표와 답변은 앱과 같다.
-    """
-    import core.routing.route_single as route_single
-
-    captured: dict[str, Any] = {}
-    original = route_single.run_analysis
-
-    def _capture(*args: Any, **kwargs: Any):
-        result = original(*args, **kwargs)
-        captured.clear()
-        captured.update(result[2] or {})
-        return result
-
-    route_single.run_analysis = _capture
-    try:
-        outcome = route_single.route_single_prompt(
-            question,
-            full_df=df,
-            source_df=df,
-            context_label=None,
-            base_url=base_url,
-            model=model,
-            profile_name=profile_name,
-        )
-    finally:
-        route_single.run_analysis = original
-    meta = dict(captured)
-    for key, value in (outcome.meta or {}).items():
-        meta.setdefault(key, value)
-    return outcome.dataframe, outcome.reply or "", meta
+    del profile_name
+    answer = ask(df, question, base_url=base_url, model=model)
+    return answer.table, answer.text or "", dict(answer.meta)
 
 
 def _run_system(case: BenchmarkCase, df: pd.DataFrame) -> tuple[Any, str, dict]:

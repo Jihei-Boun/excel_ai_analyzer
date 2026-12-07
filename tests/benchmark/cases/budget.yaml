@@ -7,7 +7,8 @@ cases:
     question: "파일을 요약해줘"
     tags: [system, routing]
     expected:
-      route: system
+      # 질문 종류 처리기가 없어져 새 엔진이 답한다. 답 문장을 사람이 읽고 판정한다.
+      manual_grade: true
       request_kind: summary
 
   - id: budget_group_sum_001
