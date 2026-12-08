@@ -41,7 +41,6 @@ from core.application.contracts import (
     AnalyzeResponse,
     Artifact,
     ContractError,
-    ErrorInfo,
     InputSource,
     ModelConfig,
     SafetyInfo,

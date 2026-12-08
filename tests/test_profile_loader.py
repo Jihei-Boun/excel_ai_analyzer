@@ -10,9 +10,7 @@ from core.profile_loader import (
     list_profile_names,
     load_budget_profile,
     load_column_hints,
-    load_column_meanings,
     load_generic_profile,
-    load_meaning_rules,
     load_profile,
 )
 
@@ -275,80 +273,6 @@ def test_profile_column_helpers() -> None:
         assert preferred_columns_present({"항목명", "매출"}) == ["항목명"]
 
 
-def test_structured_keywords_profile_scoped() -> None:
-    """Phase 2: profile keyword는 Planner 진입 게이트가 아니다.
-
-    system/data command만 제외하면 분석 후보이다.
-    structured_analysis_keywords는 semantic hint용으로만 남는다.
-    """
-    from core.routing.prompt_intent import (
-        expects_dataframe,
-        is_analytical_request,
-        is_system_data_command,
-        wants_structured_analysis,
-    )
-    from core.profile_loader import (
-        structured_analysis_keywords_for,
-        use_profile,
-    )
-    from core.io.text_normalize import keyword_in_text
-
-    clear_profile_cache()
-    # '행'이 한글 단어 중간에 있어도 오탐하지 않음
-    assert keyword_in_text("집행률", "행") is False
-    assert expects_dataframe("집행률") is False
-    assert keyword_in_text("표로 보여줘", "표") is True
-    assert keyword_in_text("비용명별 합계", "별") is True
-
-    # System vs analytical 계층
-    assert is_system_data_command("파일 요약해줘") is True
-    assert is_analytical_request("파일 요약해줘") is False
-    assert is_system_data_command("부서별 매출을 비교해줘") is False
-    assert is_analytical_request("부서별 매출을 비교해줘") is True
-
-    # domain keyword 단독도 프로필과 무관하게 분석 후보 (게이트 아님)
-    with use_profile("generic"):
-        assert wants_structured_analysis("잔액") is True
-        assert wants_structured_analysis("비중") is True
-        assert wants_structured_analysis("집행률") is True
-    with use_profile("budget"):
-        assert wants_structured_analysis("잔액") is True
-        assert "집행률" in structured_analysis_keywords_for()
-    assert wants_structured_analysis("상관관계를 분석해줘", profile_name="generic") is True
-
-
-def test_guardrail_hints_and_summary_registry() -> None:
-    from core.profile_loader import guardrail_hints_for, use_profile
-    from core.summary.summary_builders import (
-        ensure_builtin_summary_builders,
-        list_summary_builders,
-        run_summary_builder,
-    )
-    import pandas as pd
-
-    clear_profile_cache()
-    with use_profile("generic"):
-        hints = guardrail_hints_for()
-        assert hints["code_col"] == "코드"
-        assert hints["name_col"] == "명칭"
-    with use_profile("budget"):
-        hints = guardrail_hints_for()
-        assert hints["code_col"] == "비용명"
-        assert hints["name_col"] == "비용명_2"
-        assert hints["group_col"] == "비목분류"
-
-    ensure_builtin_summary_builders()
-    assert "generic" in list_summary_builders()
-    assert "budget" in list_summary_builders()
-    text = run_summary_builder(
-        "generic",
-        pd.DataFrame({"a": [1, 2], "b": ["x", "y"]}),
-        file_name="t.csv",
-        sheets=[],
-    )
-    assert "a" in text or "행" in text or "컬럼" in text
-
-
 def test_list_and_load_custom_profile(tmp_path, monkeypatch) -> None:
     """profiles에 YAML만 추가하면 로드 가능해야 한다."""
     import core.profile_loader as pl
@@ -393,23 +317,6 @@ def test_load_profile_and_active() -> None:
     # deprecated shim
     assert active_profile(profile_name="generic")["name"] == "generic"
     assert active_profile(profile_name="budget")["name"] == "budget"
-
-
-def test_column_meanings_and_merge() -> None:
-    clear_profile_cache()
-    generic = load_column_meanings()
-    assert generic
-    assert any("식별자" in meaning for _, meaning in generic)
-
-    merged = load_meaning_rules(profile_name="budget")
-    assert len(merged) >= len(generic)
-    # budget 규칙이 앞에 오므로 실행예산은 예산 문구
-    from core.schema.schema_compare import estimate_column_meaning
-
-    budget_meaning = estimate_column_meaning("실행예산", profile_name="budget")
-    assert "예산" in budget_meaning
-    generic_meaning = estimate_column_meaning("매출", profile_name="generic")
-    assert "금액" in generic_meaning
 
 
 def test_constants_reexport_matches_yaml() -> None:

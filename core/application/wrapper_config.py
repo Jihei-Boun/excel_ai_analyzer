@@ -222,9 +222,7 @@ def source_identity(repo: Path) -> dict[str, Any]:
         "core/application/wrapper_run.py",
         "core/constants.py",
         "core/io/export_utils.py",
-        "core/integrate/integrate_pipeline.py",
-        "core/display/chart_utils.py",
-        "core/pai/pandasai_setup.py",
+        "core/display/chart_draw.py",
     ]
     if untracked:
         for line in untracked.splitlines():

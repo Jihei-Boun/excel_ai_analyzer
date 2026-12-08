@@ -83,7 +83,6 @@ flowchart TD
 - **UI:** Streamlit
 - **Backend:** Python 3.12, pandas, openpyxl / xlrd, PyYAML
 - **LLM:** Ollama + 오픈 모델 `qwen2.5-coder:32b` (사내 서버에서 실행)
-- **대체 경로:** PandasAI
 - **시각화:** matplotlib
 - **Test / CI:** pytest, GitHub Actions
 
@@ -93,17 +92,13 @@ flowchart TD
 excel_ai_analyzer/
 ├── app.py                 # Streamlit 앱 진입점
 ├── core/
-│   ├── analysis/          # 분석 계획 작성·검사·실행·결과 검사 (핵심)
-│   ├── routing/           # 질문 종류 판별, 단일/다중 파일 라우팅
-│   ├── schema/            # 스키마·품질·행 종류 구분
-│   ├── io/                # 로딩·정규화·병합·export
-│   ├── display/           # 결과 표시·차트
-│   ├── integrate/         # 여러 파일 구조화 통합
-│   ├── filter/            # 값·조건 필터
-│   ├── summary/           # 파일 요약
-│   ├── pai/               # PandasAI / Ollama 어댑터 (대체 경로)
+│   ├── answer.py          # 앱·CLI가 같이 쓰는 입구 (표 하나 또는 여러 개 → 답)
+│   ├── analysis/          # 단계 엔진: 모델이 표를 보고 코드를 한 단계씩 실행해 답한다
+│   ├── schema/            # 업로드 미리보기용 품질 진단
+│   ├── io/                # 로딩·표 구조 읽기·export
+│   ├── display/           # 차트 그리기
 │   ├── application/       # 화면 없이 호출하는 headless API · CLI
-│   └── common/            # 재시도 등 공통 헬퍼
+│   └── common/            # 언어·지역 설정
 ├── hermes/excel-analyzer/ # Hermes Agent skill (지침·연결 스크립트·설치 스크립트)
 ├── ui/                    # 업로드·미리보기·채팅·사이드바 화면
 ├── profiles/              # 표 종류별 규칙 YAML (generic, budget, sales, inventory …)
@@ -129,9 +124,6 @@ cd excel_ai_analyzer
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-# Python 3.12에서 PandasAI 의존성 충돌 시:
-# pip install pandasai==2.3.2 --no-deps
-# 그 다음 requirements.txt의 나머지 패키지를 설치
 
 # 3) 실행
 ./run.sh                       # 기본 포트 8502

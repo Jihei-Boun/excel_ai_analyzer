@@ -24,7 +24,6 @@ build/
 
 # Logs
 *.log
-pandasai.log
 logs/
 
 # Uploaded / generated data (keep folder via .gitkeep)

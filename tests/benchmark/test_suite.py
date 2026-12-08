@@ -43,21 +43,6 @@ def test_benchmark_cases_load() -> None:
         assert required in domains
 
 
-def test_deterministic_benchmark_suite() -> None:
-    summary = run_suite(live=False, save=False)
-    overall = summary["overall"]
-    # CI contract: deterministic fixed_plan cases must not crash the harness
-    assert summary["total_cases"] >= 20
-    crashed = [
-        c
-        for c in summary["cases"]
-        if c.get("failure_category") == "crash" or c.get("route_observed") == "crash"
-    ]
-    assert not crashed, f"crashes: {[c['case_id'] for c in crashed]}"
-    # Most fixed_plan analytical cases should pass levels
-    assert overall["overall_ok_rate"] >= 50.0
-
-
 @pytest.mark.benchmark_live
 def test_live_benchmark_opt_in() -> None:
     """Skipped unless -m benchmark_live and Ollama is available.

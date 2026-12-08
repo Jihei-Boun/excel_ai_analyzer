@@ -18,9 +18,7 @@ from core.application.contracts import CLI_EXIT_CODES
 from core.application.wrapper_config import load_operator_config
 from core.application.wrapper_paths import is_inside
 from core.application.wrapper_run import ProcessLaunch, request_cancel, run_job
-from core.constants import MERGES_DIR, active_merges_dir
-from core.display.chart_utils import charts_dir
-from core.integrate.integrate_pipeline import _export_merges_dir
+from core.constants import MERGES_DIR, active_charts_dir, active_merges_dir
 from core.io.export_utils import export_sheets_xlsx
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -115,8 +113,7 @@ def test_default_export_dirs_stay_shared_without_env(monkeypatch: pytest.MonkeyP
     monkeypatch.delenv("EXCEL_ANALYZER_MERGES_DIR", raising=False)
     monkeypatch.delenv("EXCEL_ANALYZER_CHARTS_DIR", raising=False)
     assert active_merges_dir() == MERGES_DIR
-    assert _export_merges_dir() == MERGES_DIR
-    assert charts_dir() == ROOT / "exports" / "charts"
+    assert active_charts_dir() == ROOT / "exports" / "charts"
 
 
 def test_env_redirects_merge_and_chart_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -131,8 +128,8 @@ def test_env_redirects_merge_and_chart_dirs(tmp_path: Path, monkeypatch: pytest.
         assert saved.is_file()
         assert "dev2-isolation-probe.xlsx" not in {path.name for path in MERGES_DIR.glob("*")}
         assert {path.name for path in MERGES_DIR.glob("*")} == before
-        assert _export_merges_dir() == merges
-        assert charts_dir() == charts
+        assert active_merges_dir() == merges
+        assert active_charts_dir() == charts
     finally:
         leaked = MERGES_DIR / "dev2-isolation-probe.xlsx"
         if leaked.is_file():

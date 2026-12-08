@@ -14,7 +14,7 @@ import dataclasses
 import json
 import traceback
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import pandas as pd
 
@@ -125,210 +125,6 @@ def _route_like_app(
     del profile_name
     answer = ask(df, question, base_url=base_url, model=model)
     return answer.table, answer.text or "", dict(answer.meta)
-
-
-def _run_system(case: BenchmarkCase, df: pd.DataFrame) -> tuple[Any, str, dict]:
-    """결정적 실행: 케이스에 적힌 처리기로 답한다 (LLM 판정 없음)."""
-    from core.routing.route_single import route_single_prompt
-
-    outcome = route_single_prompt(
-        case.question,
-        full_df=df,
-        source_df=df,
-        context_label=None,
-        base_url="http://localhost:11434",
-        model="benchmark-fixed",
-        profile_name=case.profile,
-        request_kind=case.expected.request_kind,
-    )
-    meta = dict(outcome.meta or {})
-    meta["aggregation"] = {"operation": "system"}
-    return outcome.dataframe, outcome.reply or "", meta
-
-
-def _make_fixed_chat_json(case: BenchmarkCase) -> Callable[..., dict[str, Any]]:
-    calls = {"n": 0}
-
-    def _fn(prompt: str, **kwargs):  # noqa: ANN003
-        del prompt, kwargs
-        calls["n"] += 1
-        if calls["n"] == 1 and case.fixed_plan is not None:
-            return dict(case.fixed_plan)
-        if case.fixed_plan_retry is not None:
-            return dict(case.fixed_plan_retry)
-        if case.fixed_plan is not None:
-            return dict(case.fixed_plan)
-        return {"steps": []}
-
-    return _fn
-
-
-def run_case_deterministic(
-    case: BenchmarkCase,
-    *,
-    datasets_dir: Path,
-) -> CaseResult:
-    df = _load_dataset(case.dataset, datasets_dir)
-    levels = LevelScores()
-    details: dict[str, Any] = {}
-    route_observed = "unknown"
-    plan_dict = None
-    result_df = None
-    reply = ""
-    meta: dict[str, Any] = {}
-    crashed = False
-    err = None
-    plan_hint = "none"
-    exec_hint = "none"
-    analysis_plan_direct = False
-    legacy_fallback = False
-    pandasai_fallback = False
-    first_plan_success = False
-    retry_success = False
-    retry_exhausted = False
-    semantic_warning = False
-
-    try:
-        if case.expected.route == "system":
-            result_df, reply, meta = _run_system(case, df)
-            route_observed = "system"
-        elif case.fixed_plan is not None:
-            from core.analysis.analysis_pipeline import try_analysis_pipeline
-
-            planned = try_analysis_pipeline(
-                case.question,
-                df,
-                base_url="http://localhost:11434",
-                model="benchmark-fixed",
-                profile_name=case.profile,
-                chat_json_fn=_make_fixed_chat_json(case),
-                chat_text_fn=lambda *_a, **_k: "해석 생략",
-            )
-            if planned is None:
-                route_observed = "unknown"
-                retry_exhausted = True
-                details["pipeline"] = "exhausted"
-                retry_log = []
-            else:
-                result_df = planned.dataframe
-                reply = planned.reply
-                meta = dict(planned.meta)
-                plan_dict = planned.plan.to_dict() if planned.plan else None
-                route_observed = observe_route(meta)
-                analysis_plan_direct = route_observed == "analysis_plan"
-                retry_log = meta.get("retry_log") or []
-                if not retry_log:
-                    first_plan_success = True
-                else:
-                    retry_success = True
-            semantic_warning = any(
-                "semantic" in str(x).lower()
-                for x in (meta.get("validation_warnings") or [])
-            ) or any(
-                r.get("failure_stage") == "semantic_soft_retry" for r in retry_log
-            )
-        else:
-            # routing-only without fixed plan: 질문 종류는 LLM이 정하므로 결정적 실행에서는
-            # 분석 경로로 간다고만 기록한다 (실행하지 않음).
-            route_observed = "analysis_plan"
-            details["note"] = "routing intent only (no fixed_plan)"
-    except Exception as exc:  # noqa: BLE001
-        crashed = True
-        err = f"{type(exc).__name__}: {exc}"
-        details["traceback"] = traceback.format_exc()
-        route_observed = "crash"
-
-    routing_ok, routing_detail = eval_routing(case.expected, route_observed)
-    levels.routing = routing_ok
-    details["routing"] = routing_detail
-
-    plan_ok, plan_detail, plan_hint = eval_plan(case.expected, plan_dict)
-    levels.plan = plan_ok
-    details["plan"] = plan_detail
-    details["plan_dict"] = plan_dict
-
-    exec_ok, exec_detail, exec_hint = eval_execution(case.expected, result_df)
-    levels.execution = exec_ok
-    details["execution"] = exec_detail
-    details["fallback_reason"] = meta.get("fallback_reason") or meta.get("prior_pipeline_reason")
-    details["prior_pipeline_reason"] = meta.get("prior_pipeline_reason")
-    details["validation_warnings"] = meta.get("validation_warnings") or []
-    details["retry_log"] = meta.get("retry_log") or []
-    # Phase 11 recovery observability (from analysis_pipeline meta)
-    for _k in (
-        "repair_retry_success",
-        "regenerate_retry_success",
-        "semantic_ambiguity",
-        "last_retry_mode",
-        "retry_modes",
-    ):
-        if _k in meta:
-            details[_k] = meta[_k]
-
-    interp_ok = None
-    if case.expected.interpreter_grounding:
-        interp_ok, interp_detail = eval_interpretation_grounding(reply, result_df)
-        levels.interpretation = interp_ok
-        details["interpretation"] = interp_detail
-
-    if case.expected.expect_safe_failure:
-        ok = not crashed and (routing_ok is not False)
-    elif case.expected.expect_plan_validation_error:
-        ok = plan_ok is False or retry_exhausted or retry_success
-    else:
-        checks = [x for x in (routing_ok, plan_ok, exec_ok, interp_ok) if x is not None]
-        ok = (not crashed) and (all(checks) if checks else route_observed != "crash")
-
-    # Prefer AnalysisPlan success signal
-    if analysis_plan_direct and exec_ok is not False and routing_ok is not False:
-        pass
-
-    failure_category = classify_failure(
-        case=case,
-        routing_ok=routing_ok,
-        plan_ok=plan_ok,
-        exec_ok=exec_ok,
-        interp_ok=interp_ok,
-        plan_hint=plan_hint,
-        exec_hint=exec_hint,
-        crashed=crashed,
-        route_observed=route_observed,
-    )
-    if case.expected.expect_safe_failure and not crashed:
-        failure_category = "safe_failure_ok"
-        ok = True
-
-    outcome = classify_outcome(
-        crashed=crashed,
-        expect_safe_failure=case.expected.expect_safe_failure,
-        ok=ok,
-        exec_ok=exec_ok,
-        has_result=isinstance(result_df, pd.DataFrame) and not result_df.empty,
-        route_observed=route_observed,
-    )
-    return CaseResult(
-        outcome=outcome,
-        case_id=case.id,
-        domain=case.domain,
-        profile=case.profile,
-        question=case.question,
-        mode="deterministic",
-        ok=ok,
-        levels=levels,
-        route_observed=route_observed,
-        failure_category=failure_category if not ok else (
-            "safe_failure_ok" if case.expected.expect_safe_failure else "none"
-        ),
-        analysis_plan_direct=analysis_plan_direct,
-        legacy_fallback=legacy_fallback,
-        pandasai_fallback=pandasai_fallback,
-        first_plan_success=first_plan_success,
-        retry_success=retry_success,
-        retry_exhausted=retry_exhausted,
-        semantic_warning=semantic_warning,
-        details=details,
-        error=err,
-    )
 
 
 def run_case_live(
@@ -567,28 +363,18 @@ def _run_suite(
     if profile_override:
         # 손으로 쓴 도메인 프로필 없이 얼마나 되는지 재려고 모든 사례의 프로필을 바꾼다.
         cases = [dataclasses.replace(case, profile=profile_override) for case in cases]
-    results: list[CaseResult] = []
-    for case in cases:
-        if live:
-            if case.live_only or True:
-                results.append(
-                    run_case_live(
-                        case,
-                        datasets_dir=datasets_dir,
-                        base_url=base_url,
-                        model=model,
-                    )
-                )
-        else:
-            if case.live_only and case.fixed_plan is None and case.expected.route != "system":
-                # skip pure live cases in deterministic mode
-                continue
-            results.append(run_case_deterministic(case, datasets_dir=datasets_dir))
+    if not live:
+        # 정해 둔 계획(fixed_plan)으로 옛 계획 엔진을 돌리던 결정적 모드는 그 엔진과 함께 지웠다.
+        # 새 엔진의 결정적 확인은 가짜 모델로 한다 (tests/benchmark/test_runner_inputs.py, 체크리스트 r6-b1).
+        raise ValueError("deterministic mode was removed with the plan engine; run with live=True")
+    results: list[CaseResult] = [
+        run_case_live(case, datasets_dir=datasets_dir, base_url=base_url, model=model) for case in cases
+    ]
 
     summary = summarize_results(
         results,
-        model=model if live else "fixed_plan",
-        mode="live" if live else "deterministic",
+        model=model,
+        mode="live",
         profile_override=profile_override,
     )
     return summary
@@ -596,7 +382,6 @@ def _run_suite(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Excel AI Analyzer Phase 6 benchmark")
-    parser.add_argument("--deterministic", action="store_true", help="Run CI deterministic suite")
     parser.add_argument("--live", action="store_true", help="Run live Ollama suite")
     parser.add_argument("--domain", action="append", default=None, help="Filter domain (repeatable)")
     parser.add_argument("--base-url", default="http://localhost:11434")
@@ -606,7 +391,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--profile", default=None, help="Run every case with this profile (e.g. generic)")
     args = parser.parse_args(argv)
 
-    if args.compare and not (args.deterministic or args.live):
+    if args.compare and not args.live:
         # compare latest vs given
         current_path = RESULTS_DIR / "latest.json"
         if not current_path.is_file():
@@ -617,8 +402,8 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps(compare_summaries(baseline, current), ensure_ascii=False, indent=2))
         return 0
 
-    if not args.deterministic and not args.live:
-        args.deterministic = True
+    if not args.live:
+        parser.error("--live is required (the deterministic plan-engine suite was removed)")
 
     summary = run_suite(
         live=bool(args.live),
