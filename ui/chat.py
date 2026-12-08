@@ -7,7 +7,6 @@ import streamlit as st
 
 from core.answer import ask
 from core.io.excel_loader import sanitize_dataframe
-from core.pai.pandasai_config import _friendly_error
 from ui.file_state import (
     analysis_source_label,
     get_active_named_frames,
@@ -57,7 +56,7 @@ def process_user_prompt(prompt: str, *, user_already_added: bool = False) -> Non
         try:
             reply, extra_df, extra_meta = _run_prompt(prompt, source)
         except Exception as exc:
-            reply = f"오류가 발생했습니다: {_friendly_error(exc)}"
+            reply = f"오류가 발생했습니다: {_error_text(exc)}"
             extra_df = None
             extra_meta = {}
             st.session_state.operation_result = None
@@ -96,3 +95,16 @@ def _store_dataframe_result(result: pd.DataFrame, summary: str) -> tuple[str, pd
     st.session_state.work_target = "분석 결과" if not result.empty else "원본 df"
     st.session_state.active_operation = None
     return summary, result
+
+
+def _error_text(exc: BaseException) -> str:
+    """새 엔진이 끝까지 가지 못한 이유를 사용자 말로. 코드 오류는 엔진 안에서 모델에게 돌려주므로 여기 오는 것은 모델 연결 문제다."""
+    import requests
+
+    if isinstance(exc, requests.exceptions.Timeout):
+        return "모델 서버(Ollama)가 제때 답하지 않았습니다. 잠시 뒤 다시 시도해 주세요."
+    if isinstance(exc, requests.exceptions.ConnectionError):
+        return "모델 서버(Ollama)에 연결하지 못했습니다. 서버 주소와 실행 여부를 확인해 주세요."
+    if isinstance(exc, requests.exceptions.HTTPError):
+        return f"모델 서버가 오류를 돌려줬습니다 ({exc}). 모델 이름을 확인해 주세요."
+    return str(exc) or exc.__class__.__name__

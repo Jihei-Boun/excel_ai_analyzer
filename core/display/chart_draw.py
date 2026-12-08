@@ -9,6 +9,7 @@ check()는 그릴 수 있는지 사실만 확인한다 (열이 답 표에 있는
 from __future__ import annotations
 
 import uuid
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -67,8 +68,6 @@ def draw(spec: dict[str, Any], table: pd.DataFrame, title: str = "") -> str | No
         from matplotlib import font_manager
     except ImportError:
         return None
-    from core.display.chart_utils import _configure_korean_font
-
     _configure_korean_font(font_manager, plt)
     kind, x, ys = spec["type"], spec["labels"], _y_columns(spec)
     table = table.copy()
@@ -114,3 +113,28 @@ def draw(spec: dict[str, Any], table: pd.DataFrame, title: str = "") -> str | No
     finally:
         plt.close(fig)
     return str(out.resolve())
+
+
+_KOREAN_FONTS = (
+    "/usr/share/fonts/truetype/nanum/NanumGothic.ttf",
+    "/usr/share/fonts/truetype/nanum/NanumBarunGothic.ttf",
+    "/usr/share/fonts/truetype/nanum/NanumSquareR.ttf",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+)
+
+
+def _configure_korean_font(font_manager: Any, plt: Any) -> None:
+    """설치된 한글 글꼴 중 처음 찾은 것을 쓴다. 없으면 기본 글꼴 (한글이 네모로 보일 수 있다)."""
+    plt.rcParams["axes.unicode_minus"] = False
+    for path in _KOREAN_FONTS:
+        if not Path(path).is_file():
+            continue
+        try:
+            font_manager.fontManager.addfont(path)
+            name = font_manager.FontProperties(fname=path).get_name()
+        except Exception:  # noqa: BLE001 — 읽지 못하는 글꼴 파일은 건너뛴다
+            continue
+        plt.rcParams["font.family"] = name
+        plt.rcParams["font.sans-serif"] = [name, "DejaVu Sans"]
+        return
