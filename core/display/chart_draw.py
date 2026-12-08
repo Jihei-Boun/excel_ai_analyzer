@@ -23,6 +23,18 @@ def _y_columns(spec: dict[str, Any]) -> list[Any]:
     return list(y) if isinstance(y, (list, tuple)) else [y]
 
 
+def _numbers(column: pd.Series) -> pd.Series | None:
+    """열의 값이 모두 숫자(빈 칸 제외)면 숫자 열로, 아니면 None. 원본 칸에서 온 표는 숫자도 object 열이다."""
+    if pd.api.types.is_bool_dtype(column):
+        return None
+    if pd.api.types.is_numeric_dtype(column):
+        return column
+    values = column.dropna()
+    if values.empty or not all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in values):
+        return None
+    return pd.to_numeric(column)
+
+
 def check(spec: Any, table: pd.DataFrame) -> str | None:
     """그릴 수 없으면 그 이유(사실)를, 그릴 수 있으면 None을 돌려준다."""
     if not isinstance(spec, dict):
@@ -34,13 +46,13 @@ def check(spec: Any, table: pd.DataFrame) -> str | None:
     missing = [c for c in [spec.get("labels"), *_y_columns(spec)] if c not in columns]
     if missing:
         return f"chart columns {missing} are not in the answer table. Its columns: {columns}"
-    not_numbers = [c for c in _y_columns(spec) if not pd.api.types.is_numeric_dtype(table[c])]
+    not_numbers = [c for c in _y_columns(spec) if _numbers(table[c]) is None]
     if not_numbers:
         return f"chart values columns {not_numbers} are not numeric in the answer table."
     if kind == "pie":
         if len(_y_columns(spec)) != 1:
             return "a pie chart takes exactly one values column."
-        if (table[_y_columns(spec)[0]] < 0).any():
+        if (_numbers(table[_y_columns(spec)[0]]) < 0).any():
             return "a pie chart cannot show negative values."
     return None
 
@@ -59,6 +71,9 @@ def draw(spec: dict[str, Any], table: pd.DataFrame, title: str = "") -> str | No
 
     _configure_korean_font(font_manager, plt)
     kind, x, ys = spec["type"], spec["labels"], _y_columns(spec)
+    table = table.copy()
+    for y in ys:
+        table[y] = _numbers(table[y])
     fig, ax = plt.subplots(figsize=(9, 5.2), facecolor="white")
     try:
         labels = table[x].astype(str) if kind != "scatter" else table[x]
