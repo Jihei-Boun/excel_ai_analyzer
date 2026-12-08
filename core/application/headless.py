@@ -58,7 +58,6 @@ from core.io.excel_loader import (
     load_tabular,
 )
 from core.answer import Answer, ask
-from core.profile_loader import list_profile_names, load_profile
 from core.io import table_structure
 
 _UNSAFE_OUTPUT_MARKERS = ("안전하지 않은 코드", "shouldn't use", "malicious")
@@ -140,11 +139,8 @@ def parse_analyze_request(payload: AnalyzeRequest | dict[str, Any] | None) -> An
     if not isinstance(user_prompt, str) or not user_prompt.strip():
         raise ContractError("missing_user_prompt", "user_prompt is required.")
 
+    # 계약 1.0 필드라 받기는 하지만 새 엔진은 프로필을 쓰지 않는다.
     profile_name = str(payload.get("profile_name") or "generic").strip().lower() or "generic"
-    try:
-        load_profile(profile_name)
-    except ValueError as exc:
-        raise ContractError("invalid_profile", str(exc)) from exc
 
     model = _parse_model(payload.get("model"))
     timeout_seconds = _parse_timeout(payload.get("timeout_seconds", DEFAULT_TIMEOUT_SECONDS))
@@ -186,11 +182,6 @@ def _validate_parsed(request: AnalyzeRequest) -> None:
         raise ContractError(
             "invalid_input_count",
             "analysis_mode 'multi' requires at least two inputs.",
-        )
-    if request.profile_name not in set(list_profile_names()):
-        raise ContractError(
-            "invalid_profile",
-            f"Unknown profile: {request.profile_name!r}.",
         )
 
 

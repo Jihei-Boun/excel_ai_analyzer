@@ -101,7 +101,6 @@ excel_ai_analyzer/
 │   └── common/            # 언어·지역 설정
 ├── hermes/excel-analyzer/ # Hermes Agent skill (지침·연결 스크립트·설치 스크립트)
 ├── ui/                    # 업로드·미리보기·채팅·사이드바 화면
-├── profiles/              # 표 종류별 규칙 YAML (generic, budget, sales, inventory …)
 ├── tests/                 # pytest 테스트
 ├── docs/                  # 문서·이미지
 ├── scripts/

@@ -108,10 +108,13 @@ def test_invalid_sheet(tmp_path: Path) -> None:
     _assert_invalid(analyze_excel(payload), code="invalid_sheet")
 
 
-def test_invalid_profile(tmp_path: Path) -> None:
+def test_profile_name_is_accepted_but_not_checked(tmp_path: Path) -> None:
+    """계약 1.0 필드라 받지만, 새 엔진은 프로필을 쓰지 않으므로 이름을 검사하지 않는다."""
+    from core.application.headless import parse_analyze_request
+
     path = write_table(tmp_path / "input.xlsx")
-    payload = base_request(tmp_path, paths=[path], prompt="요약해줘", profile_name="not-a-profile")
-    _assert_invalid(analyze_excel(payload), code="invalid_profile")
+    payload = base_request(tmp_path, paths=[path], prompt="요약해줘", profile_name="anything")
+    assert parse_analyze_request(payload).profile_name == "anything"
 
 
 def test_invalid_timeout(tmp_path: Path) -> None:
