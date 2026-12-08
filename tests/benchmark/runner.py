@@ -365,7 +365,7 @@ def run_case_live(
     ):
         if _k in meta:
             details[_k] = meta[_k]
-    for _k in ("engine", "engine_stopped", "engine_steps", "engine_code_errors", "engine_tables"):
+    for _k in ("engine", "engine_stopped", "engine_steps", "engine_code_errors", "engine_tables", "chart", "chart_path", "chart_problem"):
         if _k in meta:
             details[_k] = meta[_k]
     if isinstance(result_df, pd.DataFrame):

@@ -30,7 +30,7 @@ from tests.benchmark.schema import iter_case_files, load_cases_from_file
 # 이름: (지시문, 길이 상한). 상한은 만들 때 길이에 약 10% 여유를 둔 값이다.
 GUARDED_PROMPTS = {
     "request_kind": (request_kind.REQUEST_KIND_SYSTEM_PROMPT, 1300),
-    "step_engine": (step_engine.SYSTEM_PROMPT, 1900),
+    "step_engine": (step_engine.SYSTEM_PROMPT, 2100),  # 12-07 답 행동에 차트 항목(형식)을 더하며 늘림
     "table_structure": (table_structure.SYSTEM_PROMPT, 1800),
 }
 

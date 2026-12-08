@@ -26,6 +26,7 @@ import numpy as np
 import pandas as pd
 
 from core.analysis import sandbox
+from core.display import chart_draw
 from core.io.excel_loader import SOURCE_ATTRS_KEY
 
 MAX_STEPS = 24
@@ -37,7 +38,10 @@ by working step by step with pandas, the way a person works in Excel: look, tran
 Each turn you reply with exactly ONE JSON object, one of:
 {"action": "look", "table": "<name>", "rows": "all"}
 {"action": "python", "why": "<what this step does>", "code": "<python>", "save_as": "<new table name>"}
-{"action": "answer", "table": "<name of the final table>", "note": "<one or two sentences for the user>"}
+{"action": "answer", "table": "<name of the final table>", "note": "<one or two sentences for the user>",
+ "chart": {"type": "vertical_bar|horizontal_bar|line|pie|scatter", "labels": "<column>", "values": ["<column>"]}}
+Add "chart" only when the user asks for a chart. It is drawn from the final table: "labels" names each bar,
+point or slice; "values" are the number columns.
 {"action": "ask", "message": "<to the user: what is unclear or missing, and what you need to answer>"}
 Use "ask" instead of answering when the question can be read in more than one materially different way,
 or when the data it needs is not in the tables. Do not guess and do not answer from made-up data.
@@ -76,6 +80,14 @@ class RunResult:
     note: str
     steps: list[Step] = field(default_factory=list)
     stopped: str = ""
+    chart: dict[str, Any] | None = None  # 모델이 답과 함께 고른 차트 (답 표의 열로 그린다)
+    chart_problem: str | None = None  # 차트를 그릴 수 없었던 이유. 답은 그대로 낸다.
+
+
+def shown_table(df: pd.DataFrame) -> pd.DataFrame:
+    """사용자에게 보여 줄 모양. 묶음 기준처럼 이름 붙은 index는 열로 꺼낸다. 이름 없는 index는 행 번호일 뿐이다."""
+    named = any(name is not None for name in df.index.names)
+    return df.reset_index(drop=not named)
 
 
 def starting_tables(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
@@ -201,8 +213,15 @@ def run(
                 steps.append(Step(kind, act, obs, time.time() - t0))
                 messages.append({"role": "user", "content": obs})
                 continue
+            chart = act.get("chart") or None
+            # 그릴 수 없는 차트는 빼고 답은 그대로 낸다 (확인 실패는 경고와 함께 물러난다).
+            # 모델에게 되돌리면 요청하지 않은 차트 때문에 답 대신 사용자에게 차트를 되물었다 (12-07 측정, 6문항).
+            problem = chart_draw.check(chart, shown_table(tables[name])) if chart else None
             steps.append(Step(kind, act, "final", time.time() - t0))
-            return RunResult(tables[name], str(act.get("note") or ""), steps, "answered")
+            note = str(act.get("note") or "")
+            if problem:
+                return RunResult(tables[name], note, steps, "answered", None, problem)
+            return RunResult(tables[name], note, steps, "answered", chart)
 
         if kind == "look":
             name = str(act.get("table"))
@@ -293,11 +312,20 @@ def answer_for_app(
     if code:
         meta["code"] = code
     if res.stopped == "answered" and res.answer is not None:
-        table = res.answer
-        # 묶음 기준처럼 이름 붙은 index는 열로 꺼내 보여준다. 이름 없는 index는 행 번호일 뿐이다.
-        named = any(name is not None for name in table.index.names)
-        table = table.reset_index(drop=not named)
-        return table, res.note or "분석 결과입니다.", meta
+        table = shown_table(res.answer)
+        reply = res.note or "분석 결과입니다."
+        problem = res.chart_problem
+        if res.chart:
+            meta["chart"] = res.chart
+            path = chart_draw.draw(res.chart, table, title=question)
+            if path:
+                meta["chart_path"] = path
+            else:
+                problem = "drawing failed"
+        if problem:
+            meta["chart_problem"] = problem
+            reply += f"\n\n(차트는 그리지 못했습니다: {problem})"
+        return table, reply, meta
     if res.stopped == "asked":
         return None, res.note, meta
     return None, NOT_FOUND_REPLY, meta

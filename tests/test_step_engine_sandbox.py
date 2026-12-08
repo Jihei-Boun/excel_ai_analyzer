@@ -223,3 +223,63 @@ def test_same_error_from_different_code_is_said_every_time() -> None:
     assert "same error" not in obs[0]
     assert "This is the same error as your previous step." in obs[1]
     assert "This is the same error as your previous step." in obs[2]
+
+
+def _answer_with_chart(chart: dict, tables=TABLES):
+    replies = iter(
+        [
+            json.dumps({"action": "python", "code": "result = tables['표'].groupby('부서')['값'].sum().to_frame()", "save_as": "합"}),
+            json.dumps({"action": "answer", "table": "합", "note": "끝", "chart": chart}, ensure_ascii=False),
+            json.dumps({"action": "answer", "table": "합", "note": "끝"}),
+        ]
+    )
+    seen: list[str] = []
+
+    def chat(messages):
+        seen.append(messages[-1]["content"])
+        return next(replies)
+
+    return step_engine.run("질문", tables, chat), seen
+
+
+def test_chart_on_the_answer_table_is_kept() -> None:
+    """차트는 답 표의 열로 그린다. 묶음 기준 index(부서)도 보여 주는 표에서는 열이다."""
+    res, _ = _answer_with_chart({"type": "vertical_bar", "labels": "부서", "values": ["값"]})
+    assert res.stopped == "answered"
+    assert res.chart == {"type": "vertical_bar", "labels": "부서", "values": ["값"]}
+
+
+def test_chart_that_cannot_be_drawn_is_dropped_and_the_answer_stays() -> None:
+    """그릴 수 없는 차트 때문에 답을 막지 않는다. 차트만 빼고 그 이유를 남긴다."""
+    res, seen = _answer_with_chart({"type": "line", "labels": "월", "values": ["값"]})
+    assert res.stopped == "answered"
+    assert len(seen) == 2  # 질문, 첫 단계 결과. 차트 때문에 다시 묻지 않았다
+    assert res.chart is None
+    assert "chart columns ['월'] are not in the answer table" in res.chart_problem
+
+
+def test_app_answer_says_the_chart_was_not_drawn() -> None:
+    replies = iter(
+        [
+            json.dumps({"action": "python", "code": "result = tables['표'].groupby('부서')['값'].sum().to_frame()", "save_as": "합"}),
+            json.dumps({"action": "answer", "table": "합", "note": "끝", "chart": {"type": "pie", "labels": "월", "values": ["값"]}}),
+        ]
+    )
+    table, reply, meta = step_engine.answer_for_app(TABLES["표"], "질문", lambda messages: next(replies))
+    assert list(table.columns) == ["부서", "값"]
+    assert "chart" not in meta and "chart_path" not in meta
+    assert "차트는 그리지 못했습니다" in reply and "월" in meta["chart_problem"]
+
+
+def test_app_answer_draws_the_chart(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("EXCEL_ANALYZER_CHARTS_DIR", str(tmp_path))
+    replies = iter(
+        [
+            json.dumps({"action": "python", "code": "result = tables['표'].groupby('부서')['값'].sum().to_frame()", "save_as": "합"}),
+            json.dumps({"action": "answer", "table": "합", "note": "끝", "chart": {"type": "pie", "labels": "부서", "values": ["값"]}}),
+        ]
+    )
+    table, _, meta = step_engine.answer_for_app(TABLES["표"], "질문", lambda messages: next(replies))
+    assert list(table.columns) == ["부서", "값"]
+    assert meta["chart"]["type"] == "pie"
+    assert meta["chart_path"].startswith(str(tmp_path))
