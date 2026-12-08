@@ -148,63 +148,6 @@ def test_prefix_lookalike_is_outside(tmp_path: Path) -> None:
     assert is_inside(evil / "file.xlsx", root) is False
 
 
-def test_rule_summary_publishes_nothing_and_keeps_inputs(tmp_path: Path, route_kind) -> None:
-    route_kind('summary')
-    sales = _copy_fixture(tmp_path)
-    before = sales.read_bytes()
-    config = _config(tmp_path)
-    response, code = run_job(config, _request(sales, request_id="summary-1"))
-    assert code == 0
-    assert response["status"] == "success"
-    assert response["structural_state"] == "not_run"
-    assert response["semantic_correctness_guaranteed"] is False
-    assert response["artifacts"] == []
-    assert sales.read_bytes() == before
-    meta = json.loads((config.workspace_root / response["execution_id"] / "evidence" / "execution_meta.json").read_text())
-    assert meta["returncode"] == 0
-    assert meta["source"] == "direct"
-    assert meta["git_head"]
-    assert meta["input_hashes_before"][str(sales.resolve())] == meta["input_hashes_before"][str(sales.resolve())]
-    assert response["source_identity"]["diff_sha256"]
-
-
-def test_schema_table_is_published_after_hash_check(tmp_path: Path, route_kind) -> None:
-    route_kind('schema')
-    sales = _copy_fixture(tmp_path)
-    config = _config(tmp_path)
-    response, code = run_job(
-        config,
-        _request(sales, request_id="schema-1", prompt="컬럼 목록을 보여줘"),
-    )
-    assert code == 0
-    assert response["status"] == "success"
-    assert len(response["artifacts"]) == 1
-    published = Path(response["artifacts"][0]["path"])
-    assert published.is_file()
-    assert is_inside(published, config.publish_root)
-    assert published.stat().st_size == response["artifacts"][0]["size_bytes"]
-    import hashlib
-
-    assert hashlib.sha256(published.read_bytes()).hexdigest() == response["artifacts"][0]["sha256"]
-    loaded = pd.read_excel(published)
-    assert list(loaded.columns) == ["행 수", "열 수", "컬럼 목록"]
-
-
-def test_zero_row_stays_success_without_artifact(tmp_path: Path, route_kind) -> None:
-    route_kind('missing_rows')
-    sales = _copy_fixture(tmp_path)
-    config = _config(tmp_path)
-    response, code = run_job(
-        config,
-        _request(sales, request_id="zero-1", prompt="결측값이 있는 행만 보여줘"),
-    )
-    assert code == 0
-    assert response["status"] == "success"
-    assert response["structural_state"] == "not_run"
-    assert response["data"]["shape"] == [0, 0]
-    assert response["artifacts"] == []
-
-
 def test_closed_port_matches_exit_code(tmp_path: Path) -> None:
     left = _copy_fixture(tmp_path, "customers.xlsx")
     right = tmp_path / "inputs" / "grades.xlsx"

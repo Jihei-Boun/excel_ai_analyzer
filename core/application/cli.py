@@ -11,6 +11,10 @@ the routers, or the model.
 
 operation "read_table" reads a user-specified range with user-specified header
 rows. It also never reaches analyze_excel, the routers, or the model.
+
+operations "analyze" and "transform" are answered by the step engine through
+core.answer.ask, the same entry the app uses. "transform" writes a copy of the
+workbook with the answer table as a new sheet (core/application/transform.py).
 """
 
 from __future__ import annotations
@@ -27,6 +31,7 @@ from core.application.contracts import (
     error_response,
 )
 from core.application.headless import analyze_excel
+from core.application.transform import is_transform_request, transform_excel
 from core.io.cell_reader import OPERATION as READ_RANGE_OPERATION
 from core.io.cell_reader import read_range
 from core.io.table_reader import OPERATION as READ_TABLE_OPERATION
@@ -86,6 +91,8 @@ def main(argv: list[str] | None = None) -> int:
         response = _run_read_range(payload)
     elif is_read_table_request(payload):
         response = _run_read_table(payload)
+    elif is_transform_request(payload):
+        response = _run_transform(payload)
     else:
         response = _run_analyze(payload)
     if not isinstance(response, dict):
@@ -112,6 +119,11 @@ def _run_analyze(payload: Any) -> dict[str, Any]:
     captured = _StdoutToStderr()
     with captured:
         return analyze_excel(payload)
+
+
+def _run_transform(payload: Any) -> dict[str, Any]:
+    with _StdoutToStderr():
+        return transform_excel(payload)
 
 
 def is_read_range_request(payload: Any) -> bool:

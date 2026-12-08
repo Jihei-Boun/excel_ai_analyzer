@@ -1,0 +1,213 @@
+"""operation "transform": 질문대로 엑셀을 바꾼 사본을 만든다 (계약 1.0).
+
+새 엔진(core.answer.ask)이 통합 문서의 시트들을 표로 받아 결과 표를 만들고, 여기서는 그 표를
+원본 사본에 새 시트로 붙여 저장하기만 한다. 어떤 행·열을 뽑을지, 병합 셀을 어떻게 채울지는
+모델이 정한다. 원본 파일은 바꾸지 않고, 기존 시트의 서식도 그대로 둔다.
+
+요청: {"contract_version": "1.0", "request_id", "operation": "transform", "source": {"path"},
+       "user_prompt", "model": {"base_url", "name"}, "timeout_seconds", "output_directory", "policies"}
+결과: output_directory/<request_id>_transformed.xlsx (kind "workbook") + 결과 표 (result.xlsx)
+"""
+
+from __future__ import annotations
+
+import datetime as dt
+import io
+import math
+import re
+import time
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pandas as pd
+
+from core.answer import ask
+from core.application.artifacts import (
+    json_safe,
+    resolve_output_root,
+    sanitize_request_dirname,
+    sha256_file,
+    write_bytes_artifact,
+)
+from core.application.contracts import CONTRACT_VERSION, ContractError, error_response
+from core.application.headless import (
+    _elapsed_ms,
+    _exception_response,
+    _parse_model,
+    _parse_timeout,
+    answer_response,
+)
+from core.constants import DEFAULT_OLLAMA_MODEL
+from core.io.excel_loader import load_tabular
+
+OPERATION = "transform"
+_REQUEST_KEYS = frozenset(
+    {
+        "contract_version",
+        "request_id",
+        "operation",
+        "source",
+        "user_prompt",
+        "model",
+        "timeout_seconds",
+        "output_directory",
+        "policies",
+    }
+)
+_SHEET_TITLE_BAD = re.compile(r"[\[\]:*?/\\]")
+DEFAULT_SHEET_TITLE = "결과"
+
+
+def is_transform_request(payload: Any) -> bool:
+    return isinstance(payload, dict) and payload.get("operation") == OPERATION
+
+
+def transform_excel(payload: Any) -> dict[str, Any]:
+    """JSON 요청 → JSON 응답. 원본이 바뀌면 예외로 끝난다 (성공으로 돌려주지 않는다)."""
+    started = time.perf_counter()
+    request_id = str(payload.get("request_id") or "") if isinstance(payload, dict) else ""
+    source: Path | None = None
+    source_sha = ""
+    try:
+        request = _parse(payload)
+        request_id = request["request_id"]
+        source = request["source"]
+        source_sha = sha256_file(source)
+        response = _transform(request, started=started)
+        _assert_unchanged(source, source_sha)
+        return json_safe(response.to_dict())
+    except ContractError as exc:
+        if source is not None and source_sha:
+            _assert_unchanged(source, source_sha)
+        return json_safe(
+            error_response(
+                request_id=request_id,
+                status="invalid_request",
+                code=exc.code,
+                message=exc.message,
+                stage=exc.stage,
+                retryable=exc.retryable,
+                elapsed_ms=_elapsed_ms(started),
+            ).to_dict()
+        )
+    except Exception as exc:  # noqa: BLE001 — 모델 연결 실패 등은 analyze와 같은 상태로 알린다
+        if source is not None and source_sha:
+            _assert_unchanged(source, source_sha)
+        return json_safe(_exception_response(request_id=request_id, exc=exc, elapsed_ms=_elapsed_ms(started)).to_dict())
+
+
+def _parse(payload: Any) -> dict[str, Any]:
+    if not isinstance(payload, dict):
+        raise ContractError("invalid_request", "Request must be a JSON object.")
+    extra = sorted(set(payload) - _REQUEST_KEYS)
+    if extra:
+        raise ContractError("forbidden_request_field", f"Unknown transform request fields: {extra}.")
+    if str(payload.get("contract_version") or "").strip() != CONTRACT_VERSION:
+        raise ContractError("unsupported_contract_version", f"Expected contract_version {CONTRACT_VERSION}.")
+    request_id = str(payload.get("request_id") or "").strip()
+    if not request_id:
+        raise ContractError("missing_request_id", "request_id is required.")
+    prompt = payload.get("user_prompt")
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise ContractError("missing_user_prompt", "user_prompt is required.")
+    raw_source = payload.get("source")
+    if not isinstance(raw_source, dict) or not isinstance(raw_source.get("path"), str):
+        raise ContractError("invalid_input", "source must be an object with a path.")
+    source = Path(raw_source["path"])
+    if not source.is_absolute():
+        raise ContractError("invalid_input", "source.path must be an absolute path.")
+    if source.suffix.lower() != ".xlsx":
+        raise ContractError("unsupported_extension", "transform accepts one .xlsx workbook.")
+    if not source.is_file():
+        raise ContractError("missing_file", f"Input file not found: {source.name}.", stage="file_loading")
+    output_dir = resolve_output_root(str(payload.get("output_directory") or ""))
+    if not output_dir.is_dir():
+        raise ContractError("invalid_output_directory", "output_directory must be an existing directory.")
+    if output_dir == source.resolve().parent:
+        raise ContractError("invalid_output_directory", "output_directory must not be the source folder.")
+    policies = payload.get("policies", {})
+    if not isinstance(policies, dict):
+        raise ContractError("invalid_policies", "policies must be an object.")
+    model = _parse_model(payload.get("model") or {"name": DEFAULT_OLLAMA_MODEL})
+    return {
+        "request_id": request_id,
+        "prompt": prompt.strip(),
+        "source": source,
+        "output_dir": output_dir,
+        "model": model,
+        "timeout_seconds": _parse_timeout(payload.get("timeout_seconds", 180)),
+    }
+
+
+def _transform(request: dict[str, Any], *, started: float):
+    source: Path = request["source"]
+    try:
+        sheet_names = [str(name) for name in pd.ExcelFile(source).sheet_names]
+        tables = [(name, load_tabular(source, sheet_name=name)) for name in sheet_names]
+    except Exception as exc:
+        raise ContractError("invalid_file", f"Could not read workbook: {source.name}.", stage="file_loading") from exc
+    model = request["model"]
+    answer = ask(tables, request["prompt"], model=model.name, base_url=model.base_url)
+    workbook = None
+    data_extra: dict[str, Any] = {"operation": OPERATION, "source_sheets": sheet_names}
+    if answer.table is not None:
+        title = sheet_title(str(answer.meta.get("answer_table") or ""), sheet_names)
+        payload = workbook_with_sheet(source, answer.table, title)
+        filename = f"{sanitize_request_dirname(request['request_id'])}_transformed.xlsx"
+        workbook = write_bytes_artifact(
+            request["output_dir"], filename, payload, kind="workbook", artifact_id="transformed-workbook"
+        )
+        data_extra["new_sheet"] = title
+    return answer_response(
+        request_id=request["request_id"],
+        answer=answer,
+        dest_dir=request["output_dir"],
+        elapsed_ms=_elapsed_ms(started),
+        data_extra=data_extra,
+        workbook=workbook,
+    )
+
+
+def sheet_title(name: str, existing: list[str]) -> str:
+    """엑셀 시트 이름 규칙(31자, []:*?/\\ 불가, 대소문자 무시 중복 불가)에 맞춘다. 이름 자체는 모델이 붙인 것."""
+    base = _SHEET_TITLE_BAD.sub("_", name).strip().strip("'")[:31] or DEFAULT_SHEET_TITLE
+    taken = {item.lower() for item in existing}
+    title, n = base, 2
+    while title.lower() in taken:
+        suffix = f"_{n}"
+        title, n = base[: 31 - len(suffix)] + suffix, n + 1
+    return title
+
+
+def workbook_with_sheet(source: Path, table: pd.DataFrame, title: str) -> bytes:
+    """원본 통합 문서를 그대로 열어 맨 뒤에 결과 시트를 붙인 사본의 바이트. 원본 파일은 쓰지 않는다."""
+    from openpyxl import load_workbook
+
+    book = load_workbook(source)
+    sheet = book.create_sheet(title)
+    sheet.append([_cell(c) for c in table.columns])
+    for row in table.itertuples(index=False):
+        sheet.append([_cell(v) for v in row])
+    out = io.BytesIO()
+    book.save(out)
+    return out.getvalue()
+
+
+def _cell(value: Any) -> Any:
+    if isinstance(value, np.generic):
+        value = value.item()
+    if value is None or value is pd.NA or value is pd.NaT:
+        return None
+    if isinstance(value, float) and math.isnan(value):
+        return None
+    if isinstance(value, pd.Timestamp):
+        return value.to_pydatetime()
+    if isinstance(value, (bool, int, float, str, dt.datetime, dt.date, dt.time)):
+        return value
+    return str(value)
+
+
+def _assert_unchanged(path: Path, sha: str) -> None:
+    if sha256_file(path) != sha:
+        raise RuntimeError(f"transform must not modify the source workbook {path.name}.")

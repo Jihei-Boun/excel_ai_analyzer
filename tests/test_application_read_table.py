@@ -361,8 +361,8 @@ def _router_spy(monkeypatch: pytest.MonkeyPatch) -> list[str]:
 
         return _called
 
-    monkeypatch.setattr("core.application.headless.route_single_prompt", _record("route_single_prompt"))
-    monkeypatch.setattr("core.application.headless.route_multi_prompt", _record("route_multi_prompt"))
+    monkeypatch.setattr("core.application.headless.ask", _record("ask"))
+    monkeypatch.setattr("core.application.transform.ask", _record("ask"))
     return calls
 
 
@@ -987,16 +987,13 @@ def test_wrapper_child_never_calls_model_or_routers(tmp_path: Path) -> None:
         "import sys\n"
         "import core.application.cli as cli\n"
         "import core.application.headless as headless\n"
-        "import core.routing.route_multi as route_multi\n"
-        "import core.routing.route_single as route_single\n"
+        "import core.application.transform as transform\n"
         f"MARKER={str(marker)!r}\n"
         "def _called(*_a, **_k):\n"
         "    open(MARKER, 'a').write('called\\n')\n"
         "    raise SystemExit(99)\n"
-        "headless.route_single_prompt = _called\n"
-        "headless.route_multi_prompt = _called\n"
-        "route_single.route_single_prompt = _called\n"
-        "route_multi.route_multi_prompt = _called\n"
+        "headless.ask = _called\n"
+        "transform.ask = _called\n"
         "cli.analyze_excel = _called\n"
         "raise SystemExit(cli.main([]))\n"
     )

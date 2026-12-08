@@ -54,8 +54,70 @@ def _load_dataset(name: str, datasets_dir: Path, *, app_loader: bool = False) ->
     return pd.read_excel(path)
 
 
+def input_names(inputs: list[dict[str, Any]]) -> list[str]:
+    """앱 화면이 표 여러 개에 붙이는 이름과 같게 (ui.file_state.get_active_named_frames).
+
+    한 파일의 여러 시트는 시트 이름, 여러 파일은 파일 이름, 시트가 여럿인 파일이 섞이면 "파일 / 시트".
+    """
+    files = [str(item["file"]) for item in inputs]
+    if len(set(files)) == 1:
+        return [str(item.get("sheet")) for item in inputs]
+    expand = any(files.count(f) >= 2 for f in files)
+    return [f"{item['file']} / {item.get('sheet')}" if expand else str(item["file"]) for item in inputs]
+
+
+def _load_inputs(case: BenchmarkCase, datasets_dir: Path) -> list[tuple[str, pd.DataFrame]]:
+    from core.io.excel_loader import load_tabular
+
+    tables = []
+    for name, item in zip(input_names(case.inputs), case.inputs):
+        path = datasets_dir / str(item["file"])
+        if not path.is_file():
+            ensure_datasets(datasets_dir, force=False)
+        tables.append((name, load_tabular(path, sheet_name=item.get("sheet", 0))))
+    return tables
+
+
+def _transform_like_cli(
+    path: Path, question: str, *, case_id: str, base_url: str, model: str
+) -> tuple[Any, str, dict]:
+    """CLI transform과 같은 입구로 실행하고, 사본에 붙은 새 시트를 답 표로 꺼낸다.
+
+    원래 시트가 사본에 그대로 남았는지(값 기준)도 meta["source_sheets_kept"]에 적는다.
+    """
+    import tempfile
+
+    from core.application.transform import transform_excel
+
+    with tempfile.TemporaryDirectory() as out:
+        response = transform_excel(
+            {
+                "contract_version": "1.0",
+                "request_id": case_id,
+                "operation": "transform",
+                "source": {"path": str(path.resolve())},
+                "user_prompt": question,
+                "model": {"base_url": base_url, "name": model},
+                "output_directory": out,
+            }
+        )
+        data = response.get("data") or {}
+        meta = {k: data[k] for k in ("engine", "engine_stopped", "engine_steps", "new_sheet") if k in data}
+        meta["transform_status"] = response.get("status")
+        books = [a for a in response.get("artifacts") or [] if a.get("kind") == "workbook"]
+        if not books:
+            return None, str(response.get("text") or ""), meta
+        copy = pd.read_excel(books[0]["path"], sheet_name=None, header=None)
+        original = pd.read_excel(path, sheet_name=None, header=None)
+        meta["source_sheets_kept"] = all(
+            name in copy and copy[name].equals(frame) for name, frame in original.items()
+        )
+        table = pd.read_excel(books[0]["path"], sheet_name=data["new_sheet"])
+    return table, str(response.get("text") or ""), meta
+
+
 def _route_like_app(
-    df: pd.DataFrame, question: str, *, base_url: str, model: str, profile_name: str
+    df: pd.DataFrame | list[tuple[str, pd.DataFrame]], question: str, *, base_url: str, model: str, profile_name: str
 ) -> tuple[Any, str, dict]:
     """웹 앱·CLI와 같은 입구(core.answer.ask)로 실행한다. profile_name은 더 쓰지 않는다."""
     from core.answer import ask
@@ -276,7 +338,12 @@ def run_case_live(
     base_url: str,
     model: str,
 ) -> CaseResult:
-    df = _load_dataset(case.dataset, datasets_dir, app_loader=True)
+    source: pd.DataFrame | list[tuple[str, pd.DataFrame]]
+    if case.inputs:
+        source = _load_inputs(case, datasets_dir)
+        df = source[0][1]
+    else:
+        source = df = _load_dataset(case.dataset, datasets_dir, app_loader=True)
     # 앱이 사용자에게 보여 주는 "표 구조를 확인하지 못했다" 경고와 같은 판단
     from core.io import table_structure
 
@@ -303,13 +370,18 @@ def run_case_live(
 
     try:
         # 라이브 실행은 앱과 같은 라우터를 거친다. 질문 종류 판정(LLM)도 측정 대상이다.
-        result_df, reply, meta = _route_like_app(
-            df,
-            case.question,
-            base_url=base_url,
-            model=model,
-            profile_name=case.profile,
-        )
+        if case.operation == "transform":
+            result_df, reply, meta = _transform_like_cli(
+                datasets_dir / case.dataset, case.question, case_id=case.id, base_url=base_url, model=model
+            )
+        else:
+            result_df, reply, meta = _route_like_app(
+                source,
+                case.question,
+                base_url=base_url,
+                model=model,
+                profile_name=case.profile,
+            )
         meta = dict(meta or {})
         route_observed = observe_route(meta)
         op = str((meta.get("aggregation") or {}).get("operation") or "")
@@ -365,7 +437,7 @@ def run_case_live(
     ):
         if _k in meta:
             details[_k] = meta[_k]
-    for _k in ("engine", "engine_stopped", "engine_steps", "engine_code_errors", "engine_tables", "chart", "chart_path", "chart_problem"):
+    for _k in ("engine", "engine_stopped", "engine_steps", "engine_code_errors", "engine_tables", "chart", "chart_path", "chart_problem", "new_sheet", "transform_status", "source_sheets_kept"):
         if _k in meta:
             details[_k] = meta[_k]
     if isinstance(result_df, pd.DataFrame):
@@ -389,6 +461,8 @@ def run_case_live(
     else:
         checks = [x for x in (routing_ok, plan_ok, exec_ok, interp_ok) if x is not None]
         ok = (not crashed) and (all(checks) if checks else False)
+    if meta.get("source_sheets_kept") is False:
+        ok = False  # 변환 사본에서 원래 시트 값이 바뀌었다
 
     failure_category = classify_failure(
         case=case,

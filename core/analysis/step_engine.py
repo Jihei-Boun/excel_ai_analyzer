@@ -349,6 +349,7 @@ def answer_for_app(
     if res.stopped == "answered" and res.answer is not None:
         table = shown_table(res.answer)
         reply = res.note or "분석 결과입니다."
+        meta["answer_table"] = str(res.steps[-1].detail.get("table"))  # 모델이 붙인 답 표 이름 (변환 결과 시트 이름에 쓴다)
         problem = res.chart_problem
         if res.chart:
             meta["chart"] = res.chart
