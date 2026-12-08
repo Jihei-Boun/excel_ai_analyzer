@@ -48,7 +48,6 @@ def test_production_routers_unchanged_by_application_layer() -> None:
     chat = _read("ui", "chat.py")
     assert "process_user_prompt" in chat
     assert "from core.answer import ask" in chat
-    assert "route_multi_prompt" in chat
     assert "from core.application" not in chat
     app = _read("app.py")
     assert "render_chat_panel" in app

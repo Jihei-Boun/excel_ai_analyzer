@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 import re
 import time
 import traceback
@@ -53,10 +54,7 @@ Rules for python steps:
 - Never type numbers from the table into the code; compute them from the data.
 - You will see the step's output (or the error). Check it before moving on. If it is wrong, fix it.
 
-Tables you start with:
-- "표": the sheet as the app read it (header guessed by the app; it may be wrong).
-- "원본_셀": the raw sheet cells with no header (row 0 = first sheet row). Use it when the header,
-  merged cells, subtotal/total rows or notes need your own judgment.
+The first message lists the tables you start with and says what each one is.
 
 The final table must contain exactly what the question asks for, in the requested layout and order.
 Leave out rows and columns the question did not ask for. Answer in the user's language."""
@@ -90,23 +88,58 @@ def shown_table(df: pd.DataFrame) -> pd.DataFrame:
     return df.reset_index(drop=not named)
 
 
-def starting_tables(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    """엔진이 처음 받는 표. 앱이 읽은 표("표")와, 가능하면 그 시트의 원래 칸("원본_셀").
+# 시작 표마다 무엇인지 첫 메시지에 적는다. 표가 몇 개든 지시문(SYSTEM_PROMPT)은 같다.
+READ_NOTE = "the sheet as the app read it (header guessed by the app; it may be wrong)"
+RAW_NOTE = (
+    "the raw sheet cells with no header (row 0 = first sheet row). Use it when the header, "
+    "merged cells, subtotal/total rows or notes need your own judgment"
+)
+
+Source = pd.DataFrame | list[tuple[str, pd.DataFrame]]
+
+
+def _raw_cells(df: pd.DataFrame) -> tuple[pd.DataFrame | None, str]:
+    """df가 어느 시트를 통째로 읽은 표이면 그 시트의 원래 칸과 '파일, 시트' 설명을 돌려준다.
 
     원래 칸은 df가 그 시트를 통째로 읽은 표일 때만 준다. 필터로 줄였거나 여러 파일을
     합친 표에 시트 전체를 같이 주면 둘이 서로 다른 데이터가 된다.
     """
-    tables = {"표": df}
     source = df.attrs.get(SOURCE_ATTRS_KEY)
     if not isinstance(source, dict):
-        return tables
+        return None, ""
+    where = f"file {Path(str(source.get('path'))).name}, sheet {source.get('sheet')!r}"
     if list(df.shape) != source.get("shape") or [str(c) for c in df.columns] != source.get("columns"):
-        return tables
+        return None, where
     try:
-        tables["원본_셀"] = pd.read_excel(source["path"], sheet_name=source["sheet"], header=None)
+        return pd.read_excel(source["path"], sheet_name=source["sheet"], header=None), where
     except Exception:  # noqa: BLE001 — 파일이 지워졌거나 못 읽으면 앱이 읽은 표만 준다
-        pass
-    return tables
+        return None, where
+
+
+def start(source: Source) -> tuple[dict[str, pd.DataFrame], dict[str, str]]:
+    """엔진이 처음 받는 표와 그 설명.
+
+    표 하나면 앱이 읽은 표("표")와, 가능하면 그 시트의 원래 칸("원본_셀").
+    표가 여러 개(파일 여러 개·시트 여러 개)면 표마다 받은 이름 그대로, 원래 칸은 "<이름> 원본_셀".
+    """
+    named = [("표", source)] if isinstance(source, pd.DataFrame) else list(source)
+    single = isinstance(source, pd.DataFrame)
+    tables: dict[str, pd.DataFrame] = {}
+    notes: dict[str, str] = {}
+    for name, df in named:
+        raw, where = _raw_cells(df)
+        tables[name] = df
+        notes[name] = f"{where}: {READ_NOTE}" if where else READ_NOTE
+        if raw is not None:
+            raw_name = "원본_셀" if single else f"{name} 원본_셀"
+            tables[raw_name] = raw
+            notes[raw_name] = RAW_NOTE if single else f"{RAW_NOTE} (same sheet as \"{name}\")"
+    return tables, notes
+
+
+def starting_tables(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    """start(df)의 표만 (설명 없이 표만 쓰는 곳용)."""
+    return start(df)[0]
 
 
 def _column_names(df: pd.DataFrame) -> list[Any]:
@@ -174,11 +207,13 @@ def run(
     *,
     max_steps: int = MAX_STEPS,
     on_step: Callable[[Step], None] | None = None,
+    notes: dict[str, str] | None = None,
 ) -> RunResult:
     tables = dict(tables)
+    notes = notes or {}
     intro = [f"Question: {question}", "", "Starting tables:"]
     for name, df in tables.items():
-        intro.append(f'--- "{name}" ---')
+        intro.append(f'--- "{name}": {notes[name]} ---' if notes.get(name) else f'--- "{name}" ---')
         intro.append(_preview(df, "all" if len(df) <= 60 else PREVIEW_ROWS))
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
@@ -289,13 +324,13 @@ NOT_FOUND_REPLY = "단계 한도 안에 답을 찾지 못했습니다. 질문을
 
 
 def answer_for_app(
-    df: pd.DataFrame,
+    source: Source,
     question: str,
     chat: Callable[[list[dict[str, str]]], str],
 ) -> tuple[pd.DataFrame | None, str, dict[str, Any]]:
-    """앱의 run_analysis와 같은 모양 (결과 표, 답변 문장, meta)으로 돌려준다."""
-    tables = starting_tables(df)
-    res = run(question, tables, chat)
+    """표 하나(DataFrame) 또는 여러 개([(이름, DataFrame)])에 대한 질문에 답한다. (결과 표, 답변 문장, meta)."""
+    tables, notes = start(source)
+    res = run(question, tables, chat, notes=notes)
     code = "\n\n".join(
         f"# {s.detail.get('why') or s.detail.get('save_as') or ''}\n{s.detail.get('code')}".strip()
         for s in res.steps

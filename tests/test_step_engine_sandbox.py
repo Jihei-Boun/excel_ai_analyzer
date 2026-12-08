@@ -283,3 +283,55 @@ def test_app_answer_draws_the_chart(tmp_path, monkeypatch) -> None:
     assert list(table.columns) == ["부서", "값"]
     assert meta["chart"]["type"] == "pie"
     assert meta["chart_path"].startswith(str(tmp_path))
+
+
+def _sheet_file(tmp_path, name: str, frame: pd.DataFrame):
+    """앱처럼 파일에서 읽은 표 (어느 파일·시트를 통째로 읽었는지 attrs에 남는다)."""
+    from core.io.excel_loader import SOURCE_ATTRS_KEY
+
+    path = tmp_path / name
+    frame.to_excel(path, index=False, sheet_name="시트")
+    read = frame.copy()
+    read.attrs[SOURCE_ATTRS_KEY] = {"path": str(path), "sheet": "시트", "shape": list(read.shape), "columns": [str(c) for c in read.columns]}
+    return read
+
+
+def test_one_table_starts_with_the_read_table_and_its_raw_cells(tmp_path) -> None:
+    df = _sheet_file(tmp_path, "a.xlsx", pd.DataFrame({"이름": ["가"], "값": [1]}))
+    tables, notes = step_engine.start(df)
+    assert list(tables) == ["표", "원본_셀"]
+    assert notes["표"].startswith("file a.xlsx, sheet '시트': the sheet as the app read it")
+    assert notes["원본_셀"] == step_engine.RAW_NOTE
+
+
+def test_several_tables_keep_their_names_and_each_gets_its_raw_cells(tmp_path) -> None:
+    a = _sheet_file(tmp_path, "a.xlsx", pd.DataFrame({"이름": ["가"], "값": [1]}))
+    b = _sheet_file(tmp_path, "b.xlsx", pd.DataFrame({"이름": ["나"], "값": [2]}))
+    tables, notes = step_engine.start([("a.xlsx", a), ("b.xlsx", b)])
+    assert list(tables) == ["a.xlsx", "a.xlsx 원본_셀", "b.xlsx", "b.xlsx 원본_셀"]
+    assert notes["b.xlsx"].startswith("file b.xlsx, sheet '시트'")
+    assert notes["b.xlsx 원본_셀"].endswith('(same sheet as "b.xlsx")')
+
+
+def test_first_message_says_what_each_table_is() -> None:
+    seen: list[str] = []
+
+    def chat(messages):
+        seen.append(messages[-1]["content"])
+        return '{"action": "answer", "table": "가", "note": "끝"}'
+
+    step_engine.run("질문", {"가": TABLES["표"], "나": TABLES["표"]}, chat, notes={"가": "첫 표 설명"})
+    assert '--- "가": 첫 표 설명 ---' in seen[0]
+    assert '--- "나" ---' in seen[0]
+
+
+def test_app_answer_takes_several_tables() -> None:
+    replies = iter(
+        [
+            json.dumps({"action": "python", "code": "result = pd.concat([tables['a'], tables['b']])", "save_as": "합침"}),
+            json.dumps({"action": "answer", "table": "합침", "note": "끝"}),
+        ]
+    )
+    table, _, meta = step_engine.answer_for_app([("a", TABLES["표"]), ("b", TABLES["표"])], "질문", lambda m: next(replies))
+    assert len(table) == 6
+    assert meta["engine_tables"][:2] == ["a", "b"]
