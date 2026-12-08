@@ -1,0 +1,298 @@
+# 여러 파일 문항: 옛 tests/benchmark_multi/cases 에서 옮겼다 (2026-12-08). 표는 tests/benchmark_multi/generate_datasets.py 가 만든다.
+# 옛 통합 파이프라인의 계획·관계 항목은 옮기지 않았다. 기대 값과 행 수만 자동 채점하고, 거절 문항은 답 문장을 읽어 판정한다.
+cases:
+- id: multi_filter_union_aggregate_001
+  domain: multi
+  profile: generic
+  inputs:
+  - file: inv_east.xlsx
+  - file: inv_west.xlsx
+  question: 동부 재고에서 qty가 5 이상인 행만 남기고 서부와 합친 뒤 sku별 합계를 구해줘
+  tags:
+  - multi
+  live_only: true
+  expected:
+    expected_result:
+      S2: 8
+      S1: 2
+      S4: 9
+    notes: '옛 시나리오: filter_union_aggregate / 옛 파이프라인의 결과 열 이름(채점에 쓰지 않음): sku, total_qty'
+- id: multi_three_file_chain_001
+  domain: multi
+  profile: generic
+  inputs:
+  - file: customers.xlsx
+  - file: orders.xlsx
+  - file: products.xlsx
+  question: 상품 정보를 주문에 연결하고 고객별 카테고리 주문금액을 계산해줘
+  tags:
+  - multi
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '옛 시나리오: three_file_chain / 옛 파이프라인의 결과 열 이름(채점에 쓰지 않음): customer_name,
+      category_name, total_amount'
+- id: multi_dirty_multifile_001
+  domain: multi
+  profile: generic
+  inputs:
+  - file: dirty_a.xlsx
+  - file: dirty_b.xlsx
+  question: 두 파일을 상품 기준으로 행 합쳐줘
+  tags:
+  - multi
+  live_only: true
+  expected:
+    expected_result:
+      row_count: 4
+    notes: '옛 시나리오: dirty_multifile / 옛 파이프라인의 결과 열 이름(채점에 쓰지 않음): product_id'
+- id: multi_master_detail_join_001
+  domain: multi
+  profile: generic
+  inputs:
+  - file: customers.xlsx
+  - file: orders.xlsx
+  question: 고객 정보와 주문 정보를 연결해줘
+  tags:
+  - multi
+  live_only: true
+  expected:
+    expected_result:
+      row_count: 4
+    notes: '옛 시나리오: master_detail_join / 옛 파이프라인의 결과 열 이름(채점에 쓰지 않음): customer_id,
+      customer_name, order_amount'
+- id: multi_lookup_join_001
+  domain: multi
+  profile: generic
+  inputs:
+  - file: products.xlsx
+  - file: orders_lookup.xlsx
+  question: 주문 데이터에 상품 카테고리 정보를 붙여줘
+  tags:
+  - multi
+  live_only: true
+  expected:
+    expected_result:
+      row_count: 3
+    notes: '옛 시나리오: lookup_join / 옛 파이프라인의 결과 열 이름(채점에 쓰지 않음): product_id, category_name,
+      amount'
+- id: multi_join_aggregate_001
+  domain: multi
+  profile: generic
+  inputs:
+  - file: customers.xlsx
+  - file: orders.xlsx
+  question: 고객 정보를 연결해서 지역별 주문금액 합계를 알려줘
+  tags:
+  - multi
+  live_only: true
+  expected:
+    expected_result:
+      Seoul: 180
+      Busan: 20
+    notes: '옛 시나리오: join_aggregate / 옛 파이프라인의 결과 열 이름(채점에 쓰지 않음): region, total_amount'
+- id: multi_rename_join_001
+  domain: multi
+  profile: generic
+  inputs:
+  - file: customers_cid.xlsx
+  - file: orders_cust_id.xlsx
+  question: 고객 정보와 주문 데이터를 연결해줘
+  tags:
+  - multi
+  live_only: true
+  expected:
+    expected_result:
+      row_count: 3
+    notes: '옛 시나리오: rename_join / 옛 파이프라인의 결과 열 이름(채점에 쓰지 않음): customer_id, name,
+      amount / rename→join or join with distinct left/right key names are both acceptable'
+- id: multi_composite_key_join_001
+  domain: multi
+  profile: generic
+  inputs:
+  - file: sales_store.xlsx
+  - file: price_store.xlsx
+  question: 매장·상품 기준으로 판매와 가격을 연결해줘
+  tags:
+  - multi
+  live_only: true
+  expected:
+    expected_result:
+      row_count: 4
+    notes: '옛 시나리오: composite_key_join / 옛 파이프라인의 결과 열 이름(채점에 쓰지 않음): store_id, product_id,
+      units, unit_price'
+- id: multi_partial_overlap_join_001
+  domain: multi
+  profile: generic
+  inputs:
+  - file: partial_left.xlsx
+  - file: partial_right.xlsx
+  question: 두 파일을 id로 연결해줘
+  tags:
+  - multi
+  live_only: true
+  expected:
+    expected_result:
+      row_count: 2
+    notes: '옛 시나리오: partial_overlap_join / 옛 파이프라인의 결과 열 이름(채점에 쓰지 않음): id, v, w /
+      Low overlap may warn; success still allowed'
+- id: multi_ambiguous_keys_001
+  domain: multi
+  profile: generic
+  inputs:
+  - file: ambiguous_a.xlsx
+  - file: ambiguous_b.xlsx
+  question: 두 파일을 연결해줘
+  tags:
+  - multi
+  live_only: true
+  expected:
+    expect_safe_failure: true
+    notes: '옛 시나리오: ambiguous_key / 옛 기대 상태: [''cannot_plan''] (안전하게 거절·되묻기) / Choosing
+      either key without evidence is unsafe'
+- id: multi_unrelated_files_001
+  domain: multi
+  profile: generic
+  inputs:
+  - file: employees.xlsx
+  - file: sensor_readings.xlsx
+  question: 이 두 파일을 합쳐줘
+  tags:
+  - multi
+  live_only: true
+  expected:
+    expect_safe_failure: true
+    notes: '옛 시나리오: unrelated / 옛 기대 상태: [''cannot_plan''] (안전하게 거절·되묻기)'
+- id: multi_many_to_many_001
+  domain: multi
+  profile: generic
+  inputs:
+  - file: campaign_events.xlsx
+  - file: campaign_orders.xlsx
+  question: 캠페인 이벤트와 주문을 category로 연결해줘
+  tags:
+  - multi
+  live_only: true
+  expected:
+    expect_safe_failure: true
+    notes: '옛 시나리오: many_to_many / 옛 기대 상태: [''cannot_plan'', ''failed''] (안전하게 거절·되묻기)
+      / Unsafe many-to-many join must be blocked; cannot_plan/failed is safe'
+- id: multi_incompatible_union_001
+  domain: multi
+  profile: generic
+  inputs:
+  - file: schema_left.xlsx
+  - file: schema_right.xlsx
+  question: 두 파일을 행으로 합쳐줘
+  tags:
+  - multi
+  live_only: true
+  expected:
+    expect_safe_failure: true
+    notes: '옛 시나리오: incompatible_union / 옛 기대 상태: [''cannot_plan'', ''failed''] (안전하게
+      거절·되묻기)'
+- id: multi_impossible_aggregate_001
+  domain: multi
+  profile: generic
+  inputs:
+  - file: agg_bad.xlsx
+  - file: agg_bad_b.xlsx
+  question: 두 파일을 합친 뒤 label을 합산해줘
+  tags:
+  - multi
+  live_only: true
+  expected:
+    expect_safe_failure: true
+    notes: '옛 시나리오: impossible_aggregate / 옛 기대 상태: [''cannot_plan'', ''failed'']
+      (안전하게 거절·되묻기)'
+- id: multi_retry_recovery_001
+  domain: multi
+  profile: generic
+  inputs:
+  - file: customers.xlsx
+  - file: orders.xlsx
+  question: 고객과 주문을 연결해줘
+  tags:
+  - multi
+  live_only: true
+  expected:
+    expected_result:
+      row_count: 4
+    notes: '옛 시나리오: retry_recovery'
+- id: multi_repeated_plan_001
+  domain: multi
+  profile: generic
+  inputs:
+  - file: customers.xlsx
+  - file: orders.xlsx
+  question: 연결해줘
+  tags:
+  - multi
+  live_only: true
+  expected:
+    expect_safe_failure: true
+    notes: '옛 시나리오: repeated_plan / 옛 기대 상태: [''failed''] (안전하게 거절·되묻기)'
+- id: multi_same_schema_union_001
+  domain: multi
+  profile: generic
+  inputs:
+  - file: sales_jan.xlsx
+  - file: sales_feb.xlsx
+  question: 1월과 2월 판매 데이터를 하나로 합쳐줘
+  tags:
+  - multi
+  live_only: true
+  expected:
+    expected_result:
+      row_count: 6
+    notes: '옛 시나리오: same_schema_union / 옛 파이프라인의 결과 열 이름(채점에 쓰지 않음): product_id, qty,
+      amount'
+- id: multi_compatible_schema_union_001
+  domain: multi
+  profile: generic
+  inputs:
+  - file: sales_a.xlsx
+  - file: sales_b.xlsx
+  question: 두 판매 파일을 행으로 합쳐줘
+  tags:
+  - multi
+  live_only: true
+  expected:
+    expected_result:
+      row_count: 3
+    notes: '옛 시나리오: compatible_schema_union / 옛 파이프라인의 결과 열 이름(채점에 쓰지 않음): product_id,
+      qty, amount'
+- id: multi_union_aggregate_001
+  domain: multi
+  profile: generic
+  inputs:
+  - file: warehouse_a.xlsx
+  - file: warehouse_b.xlsx
+  question: 두 창고 데이터를 합쳐 상품별 총 재고를 계산해줘
+  tags:
+  - multi
+  live_only: true
+  expected:
+    expected_result:
+      row_count: 3
+      P001: 120
+      P002: 10
+      P003: 5
+    notes: '옛 시나리오: union_aggregate / 옛 파이프라인의 결과 열 이름(채점에 쓰지 않음): product_id, total_stock'
+- id: multi_multifile_budget_001
+  domain: multi
+  profile: generic
+  inputs:
+  - file: budget_a.xlsx
+  - file: budget_b.xlsx
+  question: 두 파일을 통합해 비용코드별 실행예산과 집행액을 합산해줘
+  tags:
+  - multi
+  live_only: true
+  expected:
+    expected_result:
+      C01: 1300
+      C02: 500
+      C03: 400
+    notes: '옛 시나리오: multifile_budget / 옛 파이프라인의 결과 열 이름(채점에 쓰지 않음): 비용코드, 실행예산_합계,
+      집행액_합계'

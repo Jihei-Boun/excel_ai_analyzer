@@ -1,10 +1,7 @@
-"""Phase 19 multi-file Integration Pipeline benchmark package."""
+"""여러 파일 문항(tests/benchmark/cases/multi.yaml)에 쓰는 합성 표."""
 
 from __future__ import annotations
 
 from pathlib import Path
 
-BENCHMARK_MULTI_ROOT = Path(__file__).resolve().parent
-CASES_DIR = BENCHMARK_MULTI_ROOT / "cases"
-DATASETS_DIR = BENCHMARK_MULTI_ROOT / "datasets"
-RESULTS_DIR = BENCHMARK_MULTI_ROOT.parents[1] / "benchmark_results" / "multi"
+DATASETS_DIR = Path(__file__).resolve().parent / "datasets"

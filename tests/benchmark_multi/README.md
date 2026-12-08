@@ -1,13 +1,5 @@
-# Multi-file benchmark cases
+# Multi-file benchmark tables
 
-여러 파일을 함께 묻는 문항(`cases/*.yaml`)과 합성 표(`datasets/`, `generate_datasets.py`)입니다.
-`evaluate.py`·`semantic_compare.py`는 결과 표를 기대 결과와 비교합니다 (`test_evaluator.py`).
-
-이 문항을 돌리던 통합 파이프라인 runner는 그 파이프라인과 함께 없어졌습니다. 지금은 표 여러 개도
-단계 엔진이 답하므로, 이 문항들은 `tests/benchmark`의 `inputs` 형식으로 옮겨 같은 runner로 돌리는 것이
-다음 작업입니다.
-
-```bash
-python -m tests.benchmark_multi.generate_datasets
-pytest tests/benchmark_multi/
-```
+`generate_datasets.py`는 여러 파일 문항에 쓰는 합성 표를 만듭니다. 문항은
+`tests/benchmark/cases/multi.yaml`로 옮겨, 다른 문항과 같은 runner(`tests/benchmark/runner.py --live`)로
+돌립니다. 표는 `tests/benchmark/generate_datasets.py`가 함께 만듭니다.

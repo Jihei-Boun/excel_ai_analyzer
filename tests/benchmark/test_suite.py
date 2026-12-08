@@ -1,4 +1,4 @@
-"""Deterministic Phase 6 benchmark (no live LLM).
+"""Benchmark cases and datasets load (no live LLM).
 
 Included in normal pytest. Live suite is separate (`benchmark_live` / runner --live).
 """
@@ -39,8 +39,17 @@ def test_benchmark_cases_load() -> None:
         "dirty",
         "negative",
         "ambiguous",
+        "multi",
     ):
         assert required in domains
+
+
+def test_every_input_file_of_a_generated_case_exists() -> None:
+    """표를 만드는 스크립트가 있는 문항(heldout 원본 제외)은 입력 파일이 모두 만들어진다."""
+    paths = ensure_datasets(force=False)
+    for case in load_all_cases(domains=["multi"]):
+        for item in case.inputs:
+            assert item["file"] in paths, (case.id, item["file"])
 
 
 @pytest.mark.benchmark_live

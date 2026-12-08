@@ -7,7 +7,7 @@
 
 ```text
 tests/benchmark/
-  cases/                 # YAML 문항 (표 + 질문 + 기대 결과)
+  cases/                 # YAML 문항 (표 + 질문 + 기대 결과). multi.yaml은 여러 파일 문항
   datasets/              # 합성 xlsx (generate_datasets.py, heldout*.py로 다시 만들 수 있음)
   sources/               # held-out 묶음의 원본 표 (합성)
   heldout*.py            # held-out 묶음별 표 생성 스크립트와 설명
