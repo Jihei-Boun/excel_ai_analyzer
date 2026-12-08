@@ -329,6 +329,7 @@ def run_suite(
     save: bool = True,
     profile_override: str | None = None,
     engine: str = "step",
+    run_dir: Path | None = None,
 ) -> dict[str, Any]:
     """앱과 같은 경로로 문항을 돌린다. 분석 질문은 새 엔진(step)이 답한다."""
     if engine != "step":
@@ -343,7 +344,7 @@ def run_suite(
     )
     summary["engine"] = engine
     if save:
-        path = save_summary(summary, RESULTS_DIR)
+        path = save_summary(summary, RESULTS_DIR, run_dir)
         summary["saved_to"] = str(path)
     return summary
 
@@ -389,6 +390,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--compare", default=None, help="Compare against a previous summary JSON")
     parser.add_argument("--no-save", action="store_true")
     parser.add_argument("--profile", default=None, help="Run every case with this profile (e.g. generic)")
+    parser.add_argument(
+        "--results-dir",
+        default=None,
+        help="Folder for this run's result file (default benchmark_results/runs); latest.json stays in benchmark_results",
+    )
     args = parser.parse_args(argv)
 
     if args.compare and not args.live:
@@ -412,6 +418,7 @@ def main(argv: list[str] | None = None) -> int:
         model=args.model,
         save=not args.no_save,
         profile_override=args.profile,
+        run_dir=Path(args.results_dir) if args.results_dir else None,
     )
     overall = summary.get("overall") or {}
     print(

@@ -17,7 +17,7 @@ tests/benchmark/
   runner.py              # 실행
   test_suite.py          # 문항·표가 읽히는지 (CI)
   test_runner_inputs.py  # 표 여러 개·변환 문항이 앱과 같은 입구로 가는지, 가짜 모델로 (CI)
-benchmark_results/       # 실행 결과 JSON (저장소에 넣지 않음)
+benchmark_results/       # 실행 결과 (저장소에 넣지 않음): latest.json, runs/<시각>.json
 ```
 
 ## 문항 형식
@@ -51,10 +51,11 @@ python -m tests.benchmark.generate_datasets
 
 # 실제 모델로 실행 (Ollama 필요, 기본 pytest에 없음)
 python -m tests.benchmark.runner --live --model qwen2.5-coder:32b
+# 결과를 원하는 폴더에 (A/B 비교 등): --results-dir benchmark_results/<이름>/after
 BENCHMARK_LIVE=1 pytest -m benchmark_live
 
 # 두 결과 비교
-python -m tests.benchmark.runner --compare benchmark_results/<older>.json
+python -m tests.benchmark.runner --compare benchmark_results/runs/<older>.json
 ```
 
 계획 엔진에 정해 둔 계획을 넣어 돌리던 결정적 모드(`--deterministic`, `fixed_plan`)는 그 엔진과 함께
