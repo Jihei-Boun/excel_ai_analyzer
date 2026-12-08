@@ -299,6 +299,7 @@ _UNVERIFIED_NOTICE = "이 결과는 검증 단계를 거치지 않았으니 원�
 # 분석기가 시트를 어떻게 읽었는지 알리는 경고 (머리글 위치, 계산에서 뺀 소계·총계 행)
 _TABLE_UNVERIFIED = "table_structure_unverified"
 _TABLE_EXCLUDED = "table_rows_excluded"
+_ASKED = "needs_clarification"
 
 
 def _answer(status: str, body: dict[str, Any]) -> str | None:
@@ -308,7 +309,10 @@ def _answer(status: str, body: dict[str, Any]) -> str | None:
         message = error.get("message") if isinstance(error, dict) else None
         if not isinstance(message, str) or not message.strip():
             return None
-        return f"분석기가 질문을 계산 방법으로 바꾸지 못했습니다.\n\n> {message.strip()}\n\n질문을 고쳐 다시 물어 주세요."
+        if isinstance(error, dict) and error.get("code") == _ASKED:
+            # 분석기가 답하기 전에 사용자에게 되물었다. 물음을 그대로 전한다.
+            return f"분석기가 답하기 전에 확인을 요청했습니다.\n\n> {message.strip()}\n\n이 물음에 답해 주시면 그 내용을 넣어 다시 물어보겠습니다."
+        return f"분석기가 답을 내지 못했습니다.\n\n> {message.strip()}\n\n질문을 고쳐 다시 물어 주세요."
     if status != "success":
         return None
     table = body.get("answer_table")
@@ -321,6 +325,9 @@ def _answer(status: str, body: dict[str, Any]) -> str | None:
     parts.extend(w["message"] for w in warnings if w["code"] == _TABLE_UNVERIFIED)
     parts.append("분석 결과입니다.")
     parts.append(table)
+    note = body.get("text")
+    if isinstance(note, str) and note.strip():
+        parts.append(f"분석기 설명: {note.strip()}")
     if _PERCENT_MARK in table:
         parts.append("`(%)`가 붙은 값은 백분율입니다.")
     parts.extend(f"참고: {w['message']}" for w in warnings if w["code"] == _TABLE_EXCLUDED)

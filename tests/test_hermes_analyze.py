@@ -137,6 +137,26 @@ def test_cannot_plan_passes_clarification(monkeypatch, tmp_path) -> None:
     assert "질문을 고쳐 다시 물어 주세요." in body["answer"]
 
 
+def test_question_back_is_passed_on_as_a_question(monkeypatch, tmp_path) -> None:
+    """분석기가 되물으면 (needs_clarification) 그 물음을 사용자에게 전한다. 질문을 고치라고 하지 않는다."""
+    message = "어느 지역의 매출을 비교할까요?"
+    _mock(
+        monkeypatch,
+        {
+            "status": "cannot_plan", "request_id": "c", "execution_id": "e", "text": message,
+            "data": None, "artifacts": [], "structural_state": "not_run",
+            "error": {"code": "needs_clarification", "message": message},
+            "warnings": [],
+        },
+        3,
+    )
+    code, body = _invoke(monkeypatch, tmp_path, _args("c"))
+    assert code == 3
+    assert f"> {message}" in body["answer"]
+    assert "확인을 요청했습니다" in body["answer"]
+    assert "질문을 고쳐" not in body["answer"]
+
+
 def test_skill_documents_analyze_rules() -> None:
     skill = (connect.Path(connect.__file__).parent / "SKILL.md").read_text(encoding="utf-8")
     for sentence in (
@@ -221,7 +241,7 @@ def test_percent_row_in_transposed_table_shows_two_decimals(monkeypatch, tmp_pat
 def test_answer_wraps_table_in_korean(monkeypatch, tmp_path) -> None:
     _mock(monkeypatch, _success([{"합계": 4321.0}], ["합계"]), 0)
     _, body = _invoke(monkeypatch, tmp_path, _args("p"))
-    assert body["answer"] == "분석 결과입니다.\n\n| 합계 |\n| --- |\n| 4,321 |"
+    assert body["answer"] == "분석 결과입니다.\n\n| 합계 |\n| --- |\n| 4,321 |\n\n분석기 설명: 결과"
 
 
 def test_answer_is_none_for_other_failures(monkeypatch, tmp_path) -> None:
@@ -283,6 +303,6 @@ def test_answer_carries_table_reading_notices(monkeypatch, tmp_path) -> None:
     _, body = _invoke(monkeypatch, tmp_path, _args("p"))
     assert body["answer"] == (
         "표 구조를 확인하지 못했습니다.\n\n분석 결과입니다.\n\n| 합계 |\n| --- |\n| 4,321 |"
-        "\n\n참고: 총계 1행(원본 9행)은 계산에서 제외했습니다."
+        "\n\n분석기 설명: 결과\n\n참고: 총계 1행(원본 9행)은 계산에서 제외했습니다."
     )
     assert body["fallback_unverified"] is False

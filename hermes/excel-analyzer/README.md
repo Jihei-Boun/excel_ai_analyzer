@@ -2,6 +2,8 @@
 
 레포의 이 디렉터리가 skill 원본이다. Hermes 프로필 홈의 `skills/excel-analyzer/`가 실행 위치다.
 
+> 2026-12에 분석기가 단계 엔진으로 바뀌었다. 아래 검증 기록 가운데 엔진 `qwen2.5:7b`, 프로필, 대체 경로가 나오는 것은 그 전 기록이다. 지금 상태와 시간 한도(600초)는 [`docs/development/hermes.md`](../../docs/development/hermes.md)의 "단계 엔진으로 바꾼 뒤"를 본다.
+
 ## 설치
 
 `HERMES_HOME`은 이번 검증 프로필이다. 기본 `~/.hermes`를 쓰지 않는다.
