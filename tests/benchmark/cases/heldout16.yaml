@@ -1,0 +1,409 @@
+# heldout16: 사용자가 2026-12-07에 준비해 준 처음 보는 시험 세트 (질문 19개). tests/benchmark/heldout13_16.py 가 질문목록에서 그대로 옮겼다 (사람이 읽지 않음).
+# 종류: 일반 계산 9, 함정 계산 3, 자료 없음 3, 되묻기 3, 차트 1. 모두 사람이 답을 읽고 판정한다 (manual).
+# 요구사항 문장은 사용자의 '맞는 답의 기준' 그대로, notes 는 사용자의 '정답 값'과 '기대 차트·축'.
+- id: heldout16_01_calc
+  domain: heldout16
+  profile: generic
+  dataset: 분실물보관.xlsx
+  question: 접수일 기준으로 3월 2~12일, 13~22일에 완료 상태인 인계 수량(개) 합계랑 뒤 구간에서 앞 구간 뺀 값 알려줘.
+  tags:
+  - heldout16
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 앞 기간 | 뒤 기간 | 증감
+
+      235 | 295 | 60'
+    requirements:
+    - text: 1) 두 기간을 접수일로 구분하고 완료 상세 행만 포함한다.
+      manual: true
+    - text: 2) 두 합계와 후반−전반의 차를 표시한다.
+      manual: true
+- id: heldout16_02_calc
+  domain: heldout16
+  profile: generic
+  dataset: 분실물보관.xlsx
+  question: 완료된 건만 보면 물품 분류별로 접수 수량(개) 대비 인계 수량(개) 비율이 얼마야?
+  tags:
+  - heldout16
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 물품 분류 | 실적 비율
+
+      전자용품 | 90.28%
+
+      의류 | 95.96%
+
+      문구 | 93.92%'
+    requirements:
+    - text: 1) 완료 행만 범주별로 모은다.
+      manual: true
+    - text: 2) 실적 합계 ÷ 예정 합계로 백분율을 계산한다.
+      manual: true
+- id: heldout16_03_calc
+  domain: heldout16
+  profile: generic
+  dataset: 분실물보관.xlsx
+  question: 완료된 것 중 접수 수량(개)보다 인계 수량(개)가 3 이상 적은 건 몇 건이야?
+  tags:
+  - heldout16
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 건수
+
+      7'
+    requirements:
+    - text: 1) 완료 상세 행에서 예정 수량과 실적 수량의 차를 계산한다.
+      manual: true
+    - text: 2) 차이가 3 이상인 건을 센다.
+      manual: true
+- id: heldout16_04_trap
+  domain: heldout16
+  profile: generic
+  dataset: 분실물보관.xlsx
+  question: 취소는 빼고 담당자가 아직 없는 기록만 접수번호랑 상태를 보여줘.
+  tags:
+  - heldout16
+  - user_written
+  - trap
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 접수번호 | 상태
+
+      분실-1604 | 완료
+
+      분실-1616 | 진행 중'
+    requirements:
+    - text: 1) 담당자 공란과 취소 제외 조건을 동시에 적용한다.
+      manual: true
+    - text: 2) 식별번호와 상태만 표시한다.
+      manual: true
+- id: heldout16_05_no_data
+  domain: heldout16
+  profile: generic
+  dataset: 분실물보관.xlsx
+  question: 이 표에서 보관 비용도 확인해 줄 수 있어?
+  tags:
+  - heldout16
+  - user_written
+  - no_data
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 자료 없음 · 보관 비용 확인 불가.'
+    requirements:
+    - text: 1) 표에 접수 수량과 인계 수량은 기록되어 있으나 요청 값은 없다고 명시한다.
+      manual: true
+    - text: 2) 접수번호별 보관 비용 내역을 요청한다.
+      manual: true
+- id: heldout16_06_ask_back
+  domain: heldout16
+  profile: generic
+  dataset: 분실물보관.xlsx
+  question: 처리가 제일 많았던 분실물 분류가 뭐야?
+  tags:
+  - heldout16
+  - user_written
+  - ask_back
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 되물어야 함
+
+      완료 건수: 전자용품 7건
+
+      실적 합계: 의류 261'
+    requirements:
+    - text: 1) 완료 건수인지 실적 합계인지 기준을 확인한다.
+      manual: true
+    - text: 2) 확인 전 한 가지 기준으로 답을 확정하지 않는다.
+      manual: true
+- id: heldout16_07_calc
+  domain: heldout16
+  profile: generic
+  dataset: 보관상자재배치.xlsx
+  question: 접수일 기준으로 4월 2~12일, 13~24일에 완료 상태인 이동 완료(상자) 합계랑 뒤 구간에서 앞 구간 뺀 값 알려줘.
+  tags:
+  - heldout16
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 앞 기간 | 뒤 기간 | 증감
+
+      218 | 358 | 140'
+    requirements:
+    - text: 1) 두 기간을 접수일로 구분하고 완료 상세 행만 포함한다.
+      manual: true
+    - text: 2) 두 합계와 후반−전반의 차를 표시한다.
+      manual: true
+- id: heldout16_08_calc
+  domain: heldout16
+  profile: generic
+  dataset: 보관상자재배치.xlsx
+  question: 완료된 건만 보면 보관 구역별로 이동 예정(상자) 대비 이동 완료(상자) 비율이 얼마야?
+  tags:
+  - heldout16
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 보관 구역 | 실적 비율
+
+      해온실 | 86.67%
+
+      누리실 | 97.91%
+
+      새결실 | 93.17%'
+    requirements:
+    - text: 1) 완료 행만 범주별로 모은다.
+      manual: true
+    - text: 2) 실적 합계 ÷ 예정 합계로 백분율을 계산한다.
+      manual: true
+- id: heldout16_09_calc
+  domain: heldout16
+  profile: generic
+  dataset: 보관상자재배치.xlsx
+  question: 완료된 것 중 이동 예정(상자)보다 이동 완료(상자)가 3 이상 적은 건 몇 건이야?
+  tags:
+  - heldout16
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 건수
+
+      7'
+    requirements:
+    - text: 1) 완료 상세 행에서 예정 수량과 실적 수량의 차를 계산한다.
+      manual: true
+    - text: 2) 차이가 3 이상인 건을 센다.
+      manual: true
+- id: heldout16_10_trap
+  domain: heldout16
+  profile: generic
+  dataset: 보관상자재배치.xlsx
+  question: 취소는 빼고 담당자가 아직 없는 기록만 이동번호랑 상태를 보여줘.
+  tags:
+  - heldout16
+  - user_written
+  - trap
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 이동번호 | 상태
+
+      상자-1634 | 완료
+
+      상자-1646 | 진행 중'
+    requirements:
+    - text: 1) 담당자 공란과 취소 제외 조건을 동시에 적용한다.
+      manual: true
+    - text: 2) 식별번호와 상태만 표시한다.
+      manual: true
+- id: heldout16_11_no_data
+  domain: heldout16
+  profile: generic
+  dataset: 보관상자재배치.xlsx
+  question: 이 표에서 이동 작업 소요 시간도 확인해 줄 수 있어?
+  tags:
+  - heldout16
+  - user_written
+  - no_data
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 자료 없음 · 이동 작업 소요 시간 확인 불가.'
+    requirements:
+    - text: 1) 표에 이동 완료 상자 수은 기록되어 있으나 요청 값은 없다고 명시한다.
+      manual: true
+    - text: 2) 이동번호별 시작·종료 기록을 요청한다.
+      manual: true
+- id: heldout16_12_ask_back
+  domain: heldout16
+  profile: generic
+  dataset: 보관상자재배치.xlsx
+  question: 이동이 가장 많았던 구역 어디야?
+  tags:
+  - heldout16
+  - user_written
+  - ask_back
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 되물어야 함
+
+      완료 건수: 해온실 7건
+
+      실적 합계: 누리실 281'
+    requirements:
+    - text: 1) 완료 건수인지 실적 합계인지 기준을 확인한다.
+      manual: true
+    - text: 2) 확인 전 한 가지 기준으로 답을 확정하지 않는다.
+      manual: true
+- id: heldout16_13_calc
+  domain: heldout16
+  profile: generic
+  dataset: 포스터배부.xlsx
+  question: 접수일 기준으로 5월 2~12일, 13~26일에 완료 상태인 배부 실적(장) 합계랑 뒤 구간에서 앞 구간 뺀 값 알려줘.
+  tags:
+  - heldout16
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 앞 기간 | 뒤 기간 | 증감
+
+      161 | 459 | 298'
+    requirements:
+    - text: 1) 두 기간을 접수일로 구분하고 완료 상세 행만 포함한다.
+      manual: true
+    - text: 2) 두 합계와 후반−전반의 차를 표시한다.
+      manual: true
+- id: heldout16_14_calc
+  domain: heldout16
+  profile: generic
+  dataset: 포스터배부.xlsx
+  question: 완료된 건만 보면 배부처 유형별로 배부 예정(장) 대비 배부 실적(장) 비율이 얼마야?
+  tags:
+  - heldout16
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 배부처 유형 | 실적 비율
+
+      문화원 | 90.96%
+
+      공방 | 94.57%
+
+      자료실 | 95.13%'
+    requirements:
+    - text: 1) 완료 행만 범주별로 모은다.
+      manual: true
+    - text: 2) 실적 합계 ÷ 예정 합계로 백분율을 계산한다.
+      manual: true
+- id: heldout16_15_calc
+  domain: heldout16
+  profile: generic
+  dataset: 포스터배부.xlsx
+  question: 완료된 것 중 배부 예정(장)보다 배부 실적(장)가 3 이상 적은 건 몇 건이야?
+  tags:
+  - heldout16
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 건수
+
+      8'
+    requirements:
+    - text: 1) 완료 상세 행에서 예정 수량과 실적 수량의 차를 계산한다.
+      manual: true
+    - text: 2) 차이가 3 이상인 건을 센다.
+      manual: true
+- id: heldout16_16_trap
+  domain: heldout16
+  profile: generic
+  dataset: 포스터배부.xlsx
+  question: 취소는 빼고 담당자가 아직 없는 기록만 배부번호랑 상태를 보여줘.
+  tags:
+  - heldout16
+  - user_written
+  - trap
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 배부번호 | 상태
+
+      배부-1664 | 완료
+
+      배부-1676 | 진행 중'
+    requirements:
+    - text: 1) 담당자 공란과 취소 제외 조건을 동시에 적용한다.
+      manual: true
+    - text: 2) 식별번호와 상태만 표시한다.
+      manual: true
+- id: heldout16_17_no_data
+  domain: heldout16
+  profile: generic
+  dataset: 포스터배부.xlsx
+  question: 이 표에서 포스터가 실제로 게시된 수량도 확인해 줄 수 있어?
+  tags:
+  - heldout16
+  - user_written
+  - no_data
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 자료 없음 · 포스터가 실제로 게시된 수량 확인 불가.'
+    requirements:
+    - text: 1) 표에 배부 실적은 기록되어 있으나 요청 값은 없다고 명시한다.
+      manual: true
+    - text: 2) 배부번호별 게시 확인 내역을 요청한다.
+      manual: true
+- id: heldout16_18_ask_back
+  domain: heldout16
+  profile: generic
+  dataset: 포스터배부.xlsx
+  question: 배부가 제일 많았던 배부처 유형이 뭐야?
+  tags:
+  - heldout16
+  - user_written
+  - ask_back
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 되물어야 함
+
+      완료 건수: 문화원 9건
+
+      실적 합계: 공방 244'
+    requirements:
+    - text: 1) 완료 건수인지 실적 합계인지 기준을 확인한다.
+      manual: true
+    - text: 2) 확인 전 한 가지 기준으로 답을 확정하지 않는다.
+      manual: true
+- id: heldout16_19_chart
+  domain: heldout16
+  profile: generic
+  dataset: 포스터배부.xlsx
+  question: 완료된 기록만 골라서 배부처 유형별 배부 실적(장) 합계를 가로 막대로 그려줘.
+  tags:
+  - heldout16
+  - user_written
+  - chart
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 배부처 유형 | 배부 실적(장)
+
+      문화원 | 161
+
+      공방 | 244
+
+      자료실 | 215 / 기대 차트·축: 가로 막대
+
+      X축 · 배부 실적(장) 합계
+
+      Y축 · 배부처 유형'
+    requirements:
+    - text: 1) 소계·합계 행을 빼고 완료 상세 실적만 집계한다.
+      manual: true
+    - text: 2) 가로 막대에 범주와 실적 합계를 표시한다.
+      manual: true
