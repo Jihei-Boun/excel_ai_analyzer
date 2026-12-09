@@ -393,7 +393,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--results-dir",
         default=None,
-        help="Folder for this run's result file (default benchmark_results/runs); latest.json stays in benchmark_results",
+        help="Folder for this run's result file (default benchmark_results/runs/<date>); latest.json stays in benchmark_results",
     )
     args = parser.parse_args(argv)
 
