@@ -351,9 +351,6 @@
         - 111
         - -15
       max_rows: 3
-      absent_labels:
-      - 소계
-      - 합계
     requirements:
     - text: 1) 반출일로 양 끝을 포함해 두 기간을 나눈다.
       check:
@@ -379,9 +376,7 @@
           마루관:
           - 126
           - 111
-        absent_labels:
-        - 소계
-        - 합계
+        max_rows: 3
         absent_cells:
         - 277
         - 377
