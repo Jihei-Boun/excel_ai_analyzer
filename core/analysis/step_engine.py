@@ -33,7 +33,7 @@ from core.io.excel_loader import SOURCE_ATTRS_KEY
 MAX_STEPS = 24
 PREVIEW_ROWS = 40
 
-SYSTEM_PROMPT = """You are a careful spreadsheet analyst. You answer the user's question about Excel tables
+_PROMPT = """You are a careful spreadsheet analyst. You answer the user's question about Excel tables
 by working step by step with pandas, the way a person works in Excel: look, transform, check, continue.
 
 Each turn you reply with exactly ONE JSON object, one of:
@@ -54,10 +54,21 @@ Rules for python steps:
 - Never type numbers from the table into the code; compute them from the data.
 - You will see the step's output (or the error). Check it before moving on. If it is wrong, fix it.
 
-The first message lists the tables you start with and says what each one is.
+<<TABLES>>
 
 The final table must contain exactly what the question asks for, in the requested layout and order.
 Leave out rows and columns the question did not ask for. Answer in the user's language."""
+
+# 표 하나일 때는 C2(25706d3) 전과 글자 하나까지 같은 지시문을 쓴다. C2가 표 설명을 첫 메시지로 옮긴 뒤
+# 같은 29문항에서 경고 없는 오답이 5 -> 8로 늘었다 (12-08 밤 같은 시간대 비교). 그 옮김은 표 이름이
+# 바뀌는 여러 파일·시트에만 필요하므로 거기서만 쓴다.
+ONE_TABLE = """Tables you start with:
+- "표": the sheet as the app read it (header guessed by the app; it may be wrong).
+- "원본_셀": the raw sheet cells with no header (row 0 = first sheet row). Use it when the header,
+  merged cells, subtotal/total rows or notes need your own judgment."""
+SEVERAL_TABLES = "The first message lists the tables you start with and says what each one is."
+SYSTEM_PROMPT = _PROMPT.replace("<<TABLES>>", ONE_TABLE)
+SEVERAL_TABLES_PROMPT = _PROMPT.replace("<<TABLES>>", SEVERAL_TABLES)
 
 
 
@@ -88,7 +99,7 @@ def shown_table(df: pd.DataFrame) -> pd.DataFrame:
     return df.reset_index(drop=not named)
 
 
-# 시작 표마다 무엇인지 첫 메시지에 적는다. 표가 몇 개든 지시문(SYSTEM_PROMPT)은 같다.
+# 표가 여러 개면 표마다 무엇인지 첫 메시지에 적는다 (SEVERAL_TABLES_PROMPT). 표 하나면 지시문(SYSTEM_PROMPT)에 있다.
 READ_NOTE = "the sheet as the app read it (header guessed by the app; it may be wrong)"
 RAW_NOTE = (
     "the raw sheet cells with no header (row 0 = first sheet row). Use it when the header, "
@@ -119,7 +130,7 @@ def _raw_cells(df: pd.DataFrame) -> tuple[pd.DataFrame | None, str]:
 def start(source: Source) -> tuple[dict[str, pd.DataFrame], dict[str, str]]:
     """엔진이 처음 받는 표와 그 설명.
 
-    표 하나면 앱이 읽은 표("표")와, 가능하면 그 시트의 원래 칸("원본_셀").
+    표 하나면 앱이 읽은 표("표")와, 가능하면 그 시트의 원래 칸("원본_셀"). 설명은 지시문에 있으므로 비워 둔다.
     표가 여러 개(파일 여러 개·시트 여러 개)면 표마다 받은 이름 그대로, 원래 칸은 "<이름> 원본_셀".
     """
     named = [("표", source)] if isinstance(source, pd.DataFrame) else list(source)
@@ -133,8 +144,8 @@ def start(source: Source) -> tuple[dict[str, pd.DataFrame], dict[str, str]]:
         if raw is not None:
             raw_name = "원본_셀" if single else f"{name} 원본_셀"
             tables[raw_name] = raw
-            notes[raw_name] = RAW_NOTE if single else f"{RAW_NOTE} (same sheet as \"{name}\")"
-    return tables, notes
+            notes[raw_name] = f"{RAW_NOTE} (same sheet as \"{name}\")"
+    return tables, ({} if single else notes)
 
 
 def starting_tables(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
@@ -210,13 +221,13 @@ def run(
     notes: dict[str, str] | None = None,
 ) -> RunResult:
     tables = dict(tables)
-    notes = notes or {}
+    notes = notes or {}  # 설명이 있으면 표 목록은 첫 메시지에, 없으면 지시문에 (표 하나: "표", "원본_셀")
     intro = [f"Question: {question}", "", "Starting tables:"]
     for name, df in tables.items():
         intro.append(f'--- "{name}": {notes[name]} ---' if notes.get(name) else f'--- "{name}" ---')
         intro.append(_preview(df, "all" if len(df) <= 60 else PREVIEW_ROWS))
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": SEVERAL_TABLES_PROMPT if notes else SYSTEM_PROMPT},
         {"role": "user", "content": "\n".join(intro)},
     ]
     steps: list[Step] = []

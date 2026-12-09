@@ -300,8 +300,21 @@ def test_one_table_starts_with_the_read_table_and_its_raw_cells(tmp_path) -> Non
     df = _sheet_file(tmp_path, "a.xlsx", pd.DataFrame({"이름": ["가"], "값": [1]}))
     tables, notes = step_engine.start(df)
     assert list(tables) == ["표", "원본_셀"]
-    assert notes["표"].startswith("file a.xlsx, sheet '시트': the sheet as the app read it")
-    assert notes["원본_셀"] == step_engine.RAW_NOTE
+    assert notes == {}  # 표 하나면 설명은 지시문에 있다 (C2 전과 같은 메시지)
+
+
+def test_one_table_gets_the_prompt_from_before_the_table_notes_moved() -> None:
+    seen: list[list[dict[str, str]]] = []
+
+    def chat(messages):
+        seen.append(messages)
+        return '{"action": "answer", "table": "표", "note": "끝"}'
+
+    step_engine.answer_for_app(TABLES["표"], "질문", chat)
+    system, first = seen[0][0]["content"], seen[0][1]["content"]
+    assert system == step_engine.SYSTEM_PROMPT
+    assert step_engine.ONE_TABLE in system and step_engine.SEVERAL_TABLES not in system
+    assert '--- "표" ---' in first
 
 
 def test_several_tables_keep_their_names_and_each_gets_its_raw_cells(tmp_path) -> None:
@@ -317,10 +330,12 @@ def test_first_message_says_what_each_table_is() -> None:
     seen: list[str] = []
 
     def chat(messages):
+        seen.append(messages[0]["content"])
         seen.append(messages[-1]["content"])
         return '{"action": "answer", "table": "가", "note": "끝"}'
 
     step_engine.run("질문", {"가": TABLES["표"], "나": TABLES["표"]}, chat, notes={"가": "첫 표 설명"})
+    assert seen.pop(0) == step_engine.SEVERAL_TABLES_PROMPT
     assert '--- "가": 첫 표 설명 ---' in seen[0]
     assert '--- "나" ---' in seen[0]
 
