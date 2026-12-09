@@ -281,63 +281,6 @@ def test_mock_responses_keep_failure_and_not_run(monkeypatch: pytest.MonkeyPatch
     assert body["artifacts"] == []
 
 
-def test_direct_summary_schema_and_quality(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, route_kind) -> None:
-    route_kind("summary")
-    sales = FIXTURES / "sales.xlsx"
-    quality = FIXTURES / "quality.xlsx"
-    before = {
-        sales: hashlib.sha256(sales.read_bytes()).hexdigest(),
-        quality: hashlib.sha256(quality.read_bytes()).hexdigest(),
-    }
-    code, summary = _invoke(
-        monkeypatch,
-        tmp_path,
-        ["--task", "summary", "--file", str(sales), "--sheet", "0", "--request-id", "direct-summary"],
-    )
-    assert code == 0
-    assert summary["status"] == "success"
-    assert summary["wrapper_exit_code"] == 0
-    assert summary["execution_id"]
-    assert summary["artifacts"] == []
-    assert "5행" in summary["text"] and "3열" in summary["text"]
-    assert summary["structural_state"] in {"not_run", "unknown"}
-    assert summary["input_integrity"]["state"] == "unchanged"
-    assert summary["input_integrity"]["files"][0]["before"] == before[sales]
-    assert summary["input_integrity"]["files"][0]["after"] == before[sales]
-
-    route_kind("schema")
-    code, schema = _invoke(
-        monkeypatch,
-        tmp_path,
-        ["--task", "schema", "--file", str(quality), "--sheet", "0", "--request-id", "direct-schema"],
-    )
-    assert code == 0
-    assert schema["status"] == "success"
-    assert schema["data"]["preview_records"][0]["행 수"] == 4
-    assert schema["data"]["preview_records"][0]["열 수"] == 3
-    assert schema["artifacts"]
-    artifact = schema["artifacts"][0]
-    assert artifact["exists"] is True
-    assert artifact["sha256_matches"] is True
-    assert artifact["size_matches"] is True
-    assert Path(artifact["path"]).is_file()
-
-    route_kind("quality")
-    code, quality_body = _invoke(
-        monkeypatch,
-        tmp_path,
-        ["--task", "quality", "--file", str(quality), "--sheet", "0", "--request-id", "direct-quality"],
-    )
-    assert code == 0
-    assert quality_body["status"] == "success"
-    assert "결측 셀: 1개" in quality_body["text"]
-    assert "완전 중복 행: 1개" in quality_body["text"]
-    assert quality_body["artifacts"] == []
-    assert "셀 좌표" not in quality_body
-    assert hashlib.sha256(sales.read_bytes()).hexdigest() == before[sales]
-    assert hashlib.sha256(quality.read_bytes()).hexdigest() == before[quality]
-
-
 def test_direct_missing_outside_and_bad_sheet(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     sales = FIXTURES / "sales.xlsx"
     missing = tmp_path / "missing.xlsx"
@@ -961,7 +904,7 @@ def test_analysis_tasks_send_unchanged_request(tmp_path: Path, task: str) -> Non
 
 
 SKILL = ROOT / "hermes" / "excel-analyzer" / "SKILL.md"
-_SKILL_VERSION_LINE = "version: 1.4.1"
+_SKILL_VERSION_LINE = "version: 1.5.0"
 _COVERED_SENTENCES = (
     "`merge.role`이 `covered`인 칸은 병합에 덮인 칸이다.",
     "그 칸의 `value`는 null이고 `value_type`은 `empty`다.",

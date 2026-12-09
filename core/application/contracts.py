@@ -32,6 +32,11 @@ PREVIEW_ROW_LIMIT = 10
 
 SAFE_OUTCOME_META_KEYS = frozenset(
     {
+        # 새 엔진 (core.answer.ask)
+        "engine",
+        "engine_stopped",
+        "engine_steps",
+        "chart",
         "filter_summary",
         "filter_note",
         "plan_explanation",

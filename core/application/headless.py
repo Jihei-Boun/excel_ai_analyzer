@@ -2,9 +2,9 @@
 
 Call flow (v1, one-shot):
   parse/validate request
-  → load_tabular / use_profile
-  → route_single_prompt | route_multi_prompt
-  → normalize SingleRouteOutcome into the JSON contract
+  → load_tabular
+  → core.answer.ask (the step engine; the same entry the app uses)
+  → put the answer into the JSON contract
 
 Does not call ui.chat.process_user_prompt, fake session_state, or the
 Candidate integration pipeline (run_integration_pipeline).
@@ -25,7 +25,6 @@ from core.application.artifacts import (
     json_safe,
     materialize_existing_file,
     request_output_dir,
-    write_bytes_artifact,
     write_dataframe_xlsx,
     write_manifest,
 )
@@ -42,7 +41,6 @@ from core.application.contracts import (
     AnalyzeResponse,
     Artifact,
     ContractError,
-    ErrorInfo,
     InputSource,
     ModelConfig,
     SafetyInfo,
@@ -59,13 +57,8 @@ from core.io.excel_loader import (
     is_excel_path,
     load_tabular,
 )
-from core.profile_loader import list_profile_names, load_profile, use_profile
-from core.routing.route_helpers import is_unverified_fallback
-from core.routing.route_multi import route_multi_prompt
-from core.routing.route_single import route_single_prompt
+from core.answer import Answer, ask
 from core.io import table_structure
-from core.routing.route_types import SingleRouteOutcome
-from core.summary.file_summary import build_file_summary
 
 _UNSAFE_OUTPUT_MARKERS = ("안전하지 않은 코드", "shouldn't use", "malicious")
 
@@ -146,11 +139,8 @@ def parse_analyze_request(payload: AnalyzeRequest | dict[str, Any] | None) -> An
     if not isinstance(user_prompt, str) or not user_prompt.strip():
         raise ContractError("missing_user_prompt", "user_prompt is required.")
 
+    # 계약 1.0 필드라 받기는 하지만 새 엔진은 프로필을 쓰지 않는다.
     profile_name = str(payload.get("profile_name") or "generic").strip().lower() or "generic"
-    try:
-        load_profile(profile_name)
-    except ValueError as exc:
-        raise ContractError("invalid_profile", str(exc)) from exc
 
     model = _parse_model(payload.get("model"))
     timeout_seconds = _parse_timeout(payload.get("timeout_seconds", DEFAULT_TIMEOUT_SECONDS))
@@ -192,11 +182,6 @@ def _validate_parsed(request: AnalyzeRequest) -> None:
         raise ContractError(
             "invalid_input_count",
             "analysis_mode 'multi' requires at least two inputs.",
-        )
-    if request.profile_name not in set(list_profile_names()):
-        raise ContractError(
-            "invalid_profile",
-            f"Unknown profile: {request.profile_name!r}.",
         )
 
 
@@ -290,20 +275,14 @@ def _execute(request: AnalyzeRequest, *, started: float) -> AnalyzeResponse:
     dest_dir = request_output_dir(request.output_directory, request.request_id)
     loaded = [_load_input(item) for item in request.inputs]
     try:
-        with use_profile(request.profile_name):
-            if request.analysis_mode == "single":
-                outcome = _run_single(request, loaded[0])
-                route = "route_single_prompt"
-            else:
-                outcome = _run_multi(request, loaded)
-                route = "route_multi_prompt"
-        return _normalize_outcome(
-            request,
-            outcome,
-            route=route,
+        answer = _ask(request, loaded)
+        return answer_response(
+            request_id=request.request_id,
+            answer=answer,
             dest_dir=dest_dir,
             elapsed_ms=_elapsed_ms(started),
-            table_warnings=_table_structure_warnings(loaded),
+            warnings=_table_structure_warnings(loaded),
+            data_extra={"analysis_mode": request.analysis_mode},
         )
     finally:
         _assert_inputs_unchanged(loaded)
@@ -401,59 +380,14 @@ def _resolve_sheet(
     )
 
 
-def _run_single(request: AnalyzeRequest, loaded: _LoadedInput) -> SingleRouteOutcome:
-    frame = loaded.frame.copy()
-
-    def _summary() -> str:
-        return build_file_summary(
-            frame,
-            file_name=loaded.source.display_name,
-            sheet_name=str(loaded.sheet_name),
-            sheet_names=list(loaded.sheet_names),
-            file_path=loaded.path,
-            profile_name=request.profile_name,
-        )
-
-    return route_single_prompt(
-        request.user_prompt,
-        full_df=frame,
-        source_df=frame,
-        context_label=None,
-        base_url=request.model.base_url,
-        model=request.model.name,
-        profile_name=request.profile_name,
-        prior_aggregate_df=None,
-        prior_aggregate_prompt=None,
-        prior_user_prompt=None,
-        last_assistant_df=None,
-        build_summary=_summary,
-    )
-
-
-def _run_multi(request: AnalyzeRequest, loaded: list[_LoadedInput]) -> SingleRouteOutcome:
-    labels = _unique_frame_labels(loaded)
-    named_frames = [(label, item.frame.copy()) for label, item in zip(labels, loaded)]
-    sheet_info = {
-        label: {
-            "current_sheet": item.sheet_name,
-            "sheet_names": list(item.sheet_names),
-            "path": str(item.path),
-        }
-        for label, item in zip(labels, loaded)
-    }
-    return route_multi_prompt(
-        request.user_prompt,
-        named_frames=named_frames,
-        base_url=request.model.base_url,
-        model=request.model.name,
-        profile_name=request.profile_name,
-        context_label=None,
-        filter_df=None,
-        sheet_info=sheet_info,
-        unit_label="파일",
-        request_id=request.request_id,
-        case_id=None,
-    )
+def _ask(request: AnalyzeRequest, loaded: list[_LoadedInput]) -> Answer:
+    """표 하나면 그 표를, 여러 개면 (이름, 표) 목록을 새 엔진에 넘긴다. 앱 화면과 같은 입구다."""
+    if request.analysis_mode == "single":
+        source: pd.DataFrame | list[tuple[str, pd.DataFrame]] = loaded[0].frame.copy()
+    else:
+        labels = _unique_frame_labels(loaded)
+        source = [(label, item.frame.copy()) for label, item in zip(labels, loaded)]
+    return ask(source, request.user_prompt, model=request.model.name, base_url=request.model.base_url)
 
 
 def _unique_frame_labels(loaded: list[_LoadedInput]) -> list[str]:
@@ -467,191 +401,81 @@ def _unique_frame_labels(loaded: list[_LoadedInput]) -> list[str]:
             labels.append(base)
         else:
             labels.append(f"{base} [{item.source.source_id}]")
-    # If the first occurrence later collides conceptually, keep source_id stable
-    # in metadata; labels only disambiguate router named_frames.
     if len(set(labels)) != len(labels):
         labels = [f"{item.source.display_name} [{item.source.source_id}]" for item in loaded]
     return labels
 
 
-# 분석 계획이 실패해 답을 만들지 않은 경우. 성공이 아니라 cannot_plan으로 돌려준다.
-_CANNOT_PLAN_FALLBACKS = frozenset({"safe_plan_failure", "rate_needs_operands"})
-# 분석 계획 검증을 거치지 않은 결과. 성공이지만 검증 상태를 passed로 쓰지 않는다.
+# 엔진이 답을 내지 않은 경우의 상태. 되묻기와 단계 한도는 실패가 아니라 cannot_plan이다.
+_NOT_ANSWERED_CODES = {"asked": "needs_clarification"}
 
 
-def _normalize_outcome(
-    request: AnalyzeRequest,
-    outcome: SingleRouteOutcome,
+def answer_response(
     *,
-    route: str,
+    request_id: str,
+    answer: Answer,
     dest_dir: Path,
     elapsed_ms: int,
-    table_warnings: list[WarningItem] | None = None,
+    warnings: list[WarningItem] | None = None,
+    data_extra: dict[str, Any] | None = None,
+    workbook: Artifact | None = None,
 ) -> AnalyzeResponse:
-    meta = outcome.meta if isinstance(outcome.meta, dict) else {}
-    fallback_reason = str(meta.get("fallback_reason") or "")
-    if fallback_reason in _CANNOT_PLAN_FALLBACKS:
+    """새 엔진의 답(core.answer.Answer)을 계약 1.0 응답으로 옮긴다. analyze와 transform이 함께 쓴다."""
+    meta = answer.meta if isinstance(answer.meta, dict) else {}
+    stopped = str(meta.get("engine_stopped") or "")
+    data = empty_result_data(route="step_engine")
+    data.update(data_extra or {})
+    data.update(_allowlisted_meta(meta))
+    warnings = list(warnings or [])
+    if answer.table is None:
         return error_response(
-            request_id=request.request_id,
+            request_id=request_id,
             status="cannot_plan",
-            code=fallback_reason,
-            message=_public_error_message(str(outcome.reply or "")),
-            stage="planning",
+            code=_NOT_ANSWERED_CODES.get(stopped, "no_answer"),
+            message=_public_error_message(answer.text),
+            stage="analysis",
             retryable=False,
             elapsed_ms=elapsed_ms,
-            text=str(outcome.reply or ""),
-            data=empty_result_data(route=route),
+            text=answer.text,
+            data=data,
+            warnings=warnings,
             safety=SafetyInfo(
                 validation_status="not_applicable",
                 validation=structural_validation_info("not_run"),
             ),
         )
-    unverified = is_unverified_fallback(fallback_reason, outcome.operation_name)
-    structural_state = (
-        outcome.structural_validation
-        if outcome.structural_validation in {"passed", "failed"}
-        else "not_run"
-    )
-    if outcome.operation_name == "structured_integrate_failed":
-        structural_state = "failed"
-    validation_failed = structural_state == "failed"
-    unsafe_blocked = _looks_like_unsafe_block(outcome.reply)
-    warnings = list(table_warnings or []) + _warnings_from_outcome(outcome)
-    if unverified:
+    data.update(dataframe_preview(answer.table, limit=PREVIEW_ROW_LIMIT))
+    if meta.get("chart_problem"):
         warnings.append(
-            WarningItem(
-                code="unverified_fallback",
-                message=(
-                    "The analysis plan was not validated; this result came from a "
-                    f"fallback path ({fallback_reason or 'PandasAI'}). Check it before use."
-                ),
-                stage="analysis",
-            )
+            WarningItem(code="chart_not_drawn", message=str(meta["chart_problem"]), stage="analysis")
         )
-    artifacts: list[Artifact] = []
-
-    preview = dataframe_preview(outcome.dataframe, limit=PREVIEW_ROW_LIMIT)
-    data = empty_result_data(route=route)
-    data.update(preview)
-    data["analysis_mode"] = request.analysis_mode
-    if outcome.operation_name:
-        data["operation_name"] = outcome.operation_name
-    safe_meta = _allowlisted_meta(outcome.meta)
-    data.update(safe_meta)
-
-    if not validation_failed:
-        artifacts.extend(
-            _materialize_artifacts(outcome, dest_dir=dest_dir)
+    artifacts: list[Artifact] = [workbook] if workbook is not None else []
+    chart_path = meta.get("chart_path")
+    if chart_path:
+        copied = materialize_existing_file(dest_dir, chart_path, kind="chart", artifact_id="chart")
+        if copied is not None:
+            artifacts.append(copied)
+    if not answer.table.empty:
+        artifacts.append(
+            write_dataframe_xlsx(dest_dir, answer.table, filename="result.xlsx", artifact_id="result-table")
         )
-    else:
-        warnings.append(
-            WarningItem(
-                code="structural_validation_failed",
-                message="Structural integration failed validation; workbook artifact was blocked.",
-                stage="structural_validation",
-            )
-        )
-
-    if artifacts:
-        write_manifest(dest_dir, artifacts)
-
-    safety = SafetyInfo(
-        validation_status=(
-            "failed" if validation_failed else "not_run" if unverified else "passed"
-        ),
-        unsafe_output_blocked=unsafe_blocked,
-        validation=structural_validation_info(structural_state),
-    )
-    if validation_failed:
-        return AnalyzeResponse(
-            contract_version=CONTRACT_VERSION,
-            request_id=request.request_id,
-            status="validation_failed",
-            text=str(outcome.reply or ""),
-            data=data,
-            artifacts=artifacts,
-            warnings=warnings,
-            safety=safety,
-            timing=TimingInfo(elapsed_ms=elapsed_ms),
-            error=ErrorInfo(
-                code="structural_validation_failed",
-                message=_public_error_message(
-                    outcome.reply or "Structural integration validation failed."
-                ),
-                stage="structural_validation",
-                retryable=False,
-            ),
-        )
+    write_manifest(dest_dir, artifacts)
     return AnalyzeResponse(
         contract_version=CONTRACT_VERSION,
-        request_id=request.request_id,
+        request_id=request_id,
         status="success",
-        text=str(outcome.reply or ""),
+        text=answer.text,
         data=data,
         artifacts=artifacts,
         warnings=warnings,
-        safety=safety,
+        # 새 엔진의 답은 계획 검증을 거치지 않는다. 코드는 운영체제 한도가 걸린 프로세스에서만 돈다.
+        safety=SafetyInfo(
+            validation_status="not_run",
+            unsafe_output_blocked=False,
+            validation=structural_validation_info("not_run"),
+        ),
         timing=TimingInfo(elapsed_ms=elapsed_ms),
     )
-
-
-def _materialize_artifacts(
-    outcome: SingleRouteOutcome,
-    *,
-    dest_dir: Path,
-) -> list[Artifact]:
-    artifacts: list[Artifact] = []
-    meta = outcome.meta if isinstance(outcome.meta, dict) else {}
-    validation_ok = outcome.operation_name != "structured_integrate_failed"
-
-    workbook_bytes = meta.get("workbook_bytes")
-    workbook_path = meta.get("workbook_path")
-    if validation_ok and isinstance(workbook_bytes, (bytes, bytearray)) and workbook_bytes:
-        artifacts.append(
-            write_bytes_artifact(
-                dest_dir,
-                "integrated_result.xlsx",
-                bytes(workbook_bytes),
-                kind="workbook",
-                artifact_id="integrated-workbook",
-            )
-        )
-    elif validation_ok and workbook_path:
-        copied = materialize_existing_file(
-            dest_dir,
-            workbook_path,
-            filename="integrated_result.xlsx",
-            kind="workbook",
-            artifact_id="integrated-workbook",
-        )
-        if copied is not None:
-            artifacts.append(copied)
-
-    chart_path = meta.get("chart_path")
-    if chart_path:
-        copied = materialize_existing_file(
-            dest_dir,
-            chart_path,
-            kind="chart",
-            artifact_id="chart",
-        )
-        if copied is not None:
-            artifacts.append(copied)
-
-    if (
-        isinstance(outcome.dataframe, pd.DataFrame)
-        and not outcome.dataframe.empty
-        and validation_ok
-    ):
-        artifacts.append(
-            write_dataframe_xlsx(
-                dest_dir,
-                outcome.dataframe,
-                filename="result.xlsx",
-                artifact_id="result-table",
-            )
-        )
-    return artifacts
 
 
 def _allowlisted_meta(meta: dict | None) -> dict[str, Any]:
@@ -680,26 +504,6 @@ def _table_structure_warnings(loaded: list[_LoadedInput]) -> list[WarningItem]:
         if len(loaded) > 1:
             message = f"[{item.label}] {message}"
         warnings.append(WarningItem(code=code, message=message, stage="file_loading"))
-    return warnings
-
-
-def _warnings_from_outcome(outcome: SingleRouteOutcome) -> list[WarningItem]:
-    warnings: list[WarningItem] = []
-    meta = outcome.meta if isinstance(outcome.meta, dict) else {}
-    note = meta.get("filter_note")
-    if note:
-        warnings.append(
-            WarningItem(code="filter_note", message=str(note), stage="routing")
-        )
-    summary = meta.get("integrate_validation")
-    if summary and outcome.operation_name == "structured_integrate_failed":
-        warnings.append(
-            WarningItem(
-                code="integrate_validation",
-                message=str(summary),
-                stage="structural_validation",
-            )
-        )
     return warnings
 
 

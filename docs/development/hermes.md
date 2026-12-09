@@ -19,7 +19,7 @@ flowchart LR
     H -->|terminal 도구로 실행| C[connect.py<br/>얇은 연결]
     C -->|JSON 요청 · stdin| W[운영 래퍼<br/>core.application.wrapper]
     W -->|자식 프로세스| E[분석 엔진<br/>core.application.cli / headless]
-    E --> L[qwen2.5:7b · Ollama]
+    E --> L[단계 엔진 · qwen2.5-coder:32b · Ollama]
     W -->|JSON 응답 · stdout| C
     C --> H
 ```
@@ -80,7 +80,7 @@ python3 ${HERMES_SKILL_DIR}/connect.py --task summary --file /절대/경로/파�
 }
 ```
 
-`profile_name`은 운영 설정의 `analysis_profile`(없으면 `generic`)이고, 래퍼의 `allowed_profiles`에 있어야 합니다. 예산 파일처럼 전용 프로필이 있는 배포는 `budget`으로 정하면 결과가 더 정확합니다. 이 값은 `summary`, `schema`, `quality`, `analyze` 모두에 적용됩니다.
+`profile_name`은 운영 설정의 `analysis_profile`(없으면 `generic`)이고, 래퍼의 `allowed_profiles`에 있어야 합니다. 2026-12 단계 엔진으로 바꾼 뒤로 엔진은 프로필을 쓰지 않습니다. 계약 1.0 형식이라 필드만 남아 있습니다.
 
 `read_range`, `read_table`은 `user_prompt` 대신 `"operation": "read_range"`와 `"read": {"address": "A4:C5"}`(표는 `"header": {"rows": [3]}` 추가)를 보냅니다.
 
@@ -91,12 +91,12 @@ python3 ${HERMES_SKILL_DIR}/connect.py --task summary --file /절대/경로/파�
 | `status`, `wrapper_exit_code` | `success`이고 `0`일 때만 성공 |
 | `text`, `data` | 요약·스키마·품질의 답변 근거 |
 | `cells` / `table` | 셀·표 읽기 결과. 빈 칸과 병합으로 가려진 칸도 그대로 |
-| `answer` | (`analyze`) 연결 스크립트가 만든 한국어 답변 본문. 에이전트는 이것을 그대로 전함. 성공이면 표, `cannot_plan`이면 분석기의 되묻는 문장, 그 밖의 실패면 `null` |
+| `answer` | (`analyze`) 연결 스크립트가 만든 한국어 답변 본문. 에이전트는 이것을 그대로 전함. 성공이면 표와 분석기 설명, `cannot_plan`이면 분석기의 물음(`needs_clarification`) 또는 답하지 못한 이유, 그 밖의 실패면 `null` |
 | `answer_table` | (`analyze`) 결과를 천 단위 쉼표와 반올림으로 표시한 마크다운 표. `(%)` 값은 소수 둘째 자리 |
 | `question_sent` | (`analyze`) 엔진에 실제로 보낸 질문 |
-| `warnings`, `fallback_unverified` | (`analyze`) `unverified_fallback` 경고가 있으면 `fallback_unverified`가 true. 계획 검증 없이 대체 경로(PandasAI 등)로 만든 결과라는 뜻 |
+| `warnings`, `fallback_unverified` | (`analyze`) 대체 경로(PandasAI)가 없어진 뒤로 `fallback_unverified`는 늘 false. 차트를 그리지 못하면 `chart_not_drawn` 경고 |
 | `warnings` (표 읽기) | (`analyze`) `table_rows_excluded`: 머리글을 1행이 아닌 곳에서 읽었거나 소계·총계 행을 계산에서 뺐음. `answer` 표 아래 "참고:"로 붙음. `table_structure_unverified`: 표 구조를 확인하지 못해 기존 방식으로 읽음. `answer` 맨 앞에 붙음 |
-| `safety.validation_status` | (엔진·래퍼 응답만) 분석 계획 검증을 통과했으면 `passed`, 대체 경로 결과면 `not_run` |
+| `safety.validation_status` | (엔진·래퍼 응답만) 단계 엔진의 답은 계획 검증을 거치지 않으므로 `not_run` |
 | `structural_state` | 결과 구조 검사를 했는지(`passed`/`failed`/`not_run`/`unknown`). `passed`여도 의미가 맞다는 보증은 아님 |
 | `input_integrity` | 실행 전후 입력 파일 해시가 같으면 `unchanged` |
 | `artifacts` | 실제로 만들어진 결과 파일만. `exists`가 true일 때만 파일이 있다고 말함 |
@@ -129,6 +129,22 @@ python3 ${HERMES_SKILL_DIR}/connect.py --task summary --file /절대/경로/파�
 
 ## 검증한 범위
 
+### 단계 엔진으로 바꾼 뒤 (2026-12-08)
+
+연결 스크립트(`connect.py`)부터 래퍼, CLI, 단계 엔진(`qwen2.5-coder:32b`)까지 합성 파일로 확인했습니다. 실제 Hermes 세션(에이전트 모델 `gemma4-excel-hermes`, skill 1.5.0)도 `analyze` 1건을 돌렸습니다 (세션 `20261208_125546_c8e5c7`, 69초). 에이전트가 분석기 답(`answer`)을 표 그대로 전했고 값이 맞았습니다. 첫 시도는 운영 설정의 허용 폴더 중 하나가 없어 `invalid_config`로 멈췄고, 에이전트는 그 오류를 사실대로 전했습니다.
+
+| 작업 | 결과 | 시간 |
+| --- | --- | --- |
+| `analyze` (지역별 매출 합계) | 성공, 값 맞음 | 141초 |
+| `summary` | 시간 한도 300초에서 중단 → 600초로 올려 성공 (78초) | 78~300초 |
+| `quality` | 성공. 빈 값 1개는 짚었지만 중복 행은 놓쳤고, 설명이 영어였고, 요청하지 않은 차트를 붙이려다 뺐음 | 134초 |
+| `read_range` | 성공 (LLM 없음) | 1초 |
+
+- 단계 엔진은 단계를 여러 번 밟아 질문 하나에 1~2분이 걸립니다. 운영 설정의 시간 한도 120초로는 모자라서 예시 설정을 600초로 올렸습니다.
+- 되묻기(`needs_clarification`)는 "질문을 고쳐 달라"가 아니라 분석기의 물음으로 전하도록 연결 스크립트를 고쳤습니다 (skill 1.5.0).
+
+### 계획 엔진 시절 (2026-10 ~ 11)
+
 Hermes Agent v0.22.0 + 에이전트 모델 `gemma4`(컨텍스트 64000) + 엔진 `qwen2.5:7b`로 실제 세션을 돌려 확인했습니다.
 
 | 작업 | 실제 Hermes 세션 | 결과 |
@@ -143,15 +159,15 @@ Hermes Agent v0.22.0 + 에이전트 모델 `gemma4`(컨텍스트 64000) + 엔진
 
 ## 아직 안 된 것
 
-- **`generic` 프로필의 정확도:** 같은 예산 질문을 `generic`으로 보내면 평균 대신 목록을 내거나, 엉뚱한 열을 고르거나, 비율을 계산하지 못하는 경우가 있습니다. 전용 프로필이 없는 파일에서는 결과를 원본과 대조해야 합니다.
-- **"대비" 없는 비율 질문:** "비목분류별 집행률"처럼 기준 열을 말하지 않으면 엔진이 기준 열을 스스로 고릅니다. "A 대비 B 집행률"로 물으면 정확합니다.
+- **엔진 정확도와 속도:** 단계 엔진은 처음 보는 문항 묶음에서 아직 절반 안팎을 맞힙니다. 질문 하나에 1~2분이 걸리고, 에이전트 모델 시간이 더해집니다.
+- **에이전트가 숫자를 옮기며 생기는 오류:** 분석기 답이 맞아도 에이전트 모델이 옮겨 적다 틀릴 수 있습니다. 벤치마크는 분석기만 재므로 이 부분은 따로 확인해야 합니다.
 - **에이전트 답변 형식:** `answer`를 그대로 전하라고 지침에 적었지만, 에이전트 모델이 지침을 어기는 경우를 완전히 막지는 못합니다.
 - **자동 발견:** 지금은 프로필 설정(`skills.auto_load`)으로 skill을 항상 불러옵니다. 에이전트가 스스로 skill을 찾아 쓰는지는 확인하지 않았습니다.
 - **반복 안정성:** 각 사례를 1회씩 실행했습니다. 같은 질문을 여러 번 했을 때 답이 일정한지는 확인하지 않았습니다.
 - **답변 자동 검증:** 에이전트의 최종 답변이 래퍼 결과와 맞는지는 일부만 자동으로 검사했고, 나머지는 사람이 대조했습니다.
 - **범위:** 파일 하나, 같은 Linux 서버의 절대 경로만 지원합니다. 여러 파일 통합, 셀 편집, 수식 재계산은 지원하지 않습니다.
 - **Hermes의 자기 개선 기능:** Hermes는 경험에서 skill을 만들고 고칩니다. 이 skill의 지침("직접 계산하지 않는다" 등)이 바뀌면 안전장치가 약해지므로, 이 skill은 사람이 관리하는 것을 원칙으로 합니다.
-- **알려진 결함:** 여러 파일 통합에서 매출이 0으로 나오는 문제가 남아 있습니다(이 skill의 범위 밖).
+- **새 기능 미연결:** 여러 파일, 변환(`transform`, 사본에 새 시트), 차트는 CLI에는 있지만 이 skill에는 아직 연결하지 않았습니다.
 
 ## 기록
 

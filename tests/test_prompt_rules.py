@@ -23,14 +23,13 @@ import pytest
 
 from core.analysis import step_engine
 from core.io import table_structure
-from core.routing import request_kind
 from tests.benchmark.generate_datasets import ensure_datasets
 from tests.benchmark.schema import iter_case_files, load_cases_from_file
 
 # 이름: (지시문, 길이 상한). 상한은 만들 때 길이에 약 10% 여유를 둔 값이다.
 GUARDED_PROMPTS = {
-    "request_kind": (request_kind.REQUEST_KIND_SYSTEM_PROMPT, 1300),
-    "step_engine": (step_engine.SYSTEM_PROMPT, 1900),
+    "step_engine": (step_engine.SYSTEM_PROMPT, 2100),  # 12-07 답 행동에 차트 항목(형식)을 더하며 늘림
+    "step_engine_several": (step_engine.SEVERAL_TABLES_PROMPT, 2100),  # 여러 표: 같은 지시문에서 표 목록만 첫 메시지로
     "table_structure": (table_structure.SYSTEM_PROMPT, 1800),
 }
 

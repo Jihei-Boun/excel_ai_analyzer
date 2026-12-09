@@ -7,7 +7,6 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from core.summary.file_summary import build_multi_file_summary
 from ui.file_state import (
     _normalize_active_sheets,
     activate_files,
@@ -158,17 +157,6 @@ def test_single_sheet_is_not_multi(
     named = get_active_named_frames()
     assert len(named) == 1
     assert named[0][0] == "multi.xlsx"
-
-
-def test_multi_summary_unit_label_sheet() -> None:
-    frames = [
-        ("예산", pd.DataFrame({"금액": [1]})),
-        ("집행", pd.DataFrame({"금액": [2]})),
-    ]
-    text = build_multi_file_summary(frames, unit_label="시트")
-    assert "선택된 시트 2개를 요약합니다" in text
-    assert "### 예산" in text
-    assert "### 집행" in text
 
 
 def test_multi_file_multi_sheet_expands_units(

@@ -20,34 +20,35 @@ def _assert_invalid(response: dict, *, code: str | None = None) -> None:
     assert "traceback" not in str(response).lower()
 
 
-def test_valid_single_request_contract(tmp_path: Path, route_kind) -> None:
-    route_kind("summary")
+def _ask_back(monkeypatch) -> None:
+    """모델이 곧바로 되묻게 한다 (계약 모양만 보는 테스트라 답 내용은 상관없다)."""
+    monkeypatch.setattr(
+        "core.analysis.step_engine.ollama_chat",
+        lambda *_a, **_k: (lambda _m: '{"action": "ask", "message": "어느 열인가요?"}'),
+    )
+
+
+def test_valid_single_request_contract(tmp_path: Path, monkeypatch) -> None:
+    _ask_back(monkeypatch)
     path = write_table(tmp_path / "input.xlsx")
     response = analyze_excel(base_request(tmp_path, paths=[path], prompt="이 파일의 주요 내용을 요약해줘"))
-    assert response["status"] == "success"
+    assert response["status"] == "cannot_plan"
     assert response["contract_version"] == "1.0"
     assert response["request_id"] == "req-1"
     assert response["text"]
-    assert response["data"]["route"] == "route_single_prompt"
+    assert response["data"]["route"] == "step_engine"
+    assert response["data"]["analysis_mode"] == "single"
     assert isinstance(response["artifacts"], list)
-    assert response["safety"]["validation_status"] == "passed"
-    assert response["safety"]["validation"]["structural"]["state"] == "not_run"
     assert response["safety"]["validation"]["structural"]["covers_semantic_correctness"] is False
 
 
-def test_valid_multi_request_contract(tmp_path: Path, route_kind) -> None:
-    route_kind("summary")
+def test_valid_multi_request_contract(tmp_path: Path, monkeypatch) -> None:
+    _ask_back(monkeypatch)
     left = write_table(tmp_path / "a.xlsx", {"항목": ["A"], "값": [1]})
     right = write_table(tmp_path / "b.xlsx", {"항목": ["B"], "값": [2]})
-    response = analyze_excel(
-        base_request(
-            tmp_path,
-            paths=[left, right],
-            prompt="두 파일을 요약해줘",
-        )
-    )
-    assert response["status"] == "success"
-    assert response["data"]["route"] == "route_multi_prompt"
+    response = analyze_excel(base_request(tmp_path, paths=[left, right], prompt="두 파일을 요약해줘"))
+    assert response["status"] == "cannot_plan"
+    assert response["data"]["analysis_mode"] == "multi"
     assert response["request_id"] == "req-1"
 
 
@@ -107,10 +108,13 @@ def test_invalid_sheet(tmp_path: Path) -> None:
     _assert_invalid(analyze_excel(payload), code="invalid_sheet")
 
 
-def test_invalid_profile(tmp_path: Path) -> None:
+def test_profile_name_is_accepted_but_not_checked(tmp_path: Path) -> None:
+    """계약 1.0 필드라 받지만, 새 엔진은 프로필을 쓰지 않으므로 이름을 검사하지 않는다."""
+    from core.application.headless import parse_analyze_request
+
     path = write_table(tmp_path / "input.xlsx")
-    payload = base_request(tmp_path, paths=[path], prompt="요약해줘", profile_name="not-a-profile")
-    _assert_invalid(analyze_excel(payload), code="invalid_profile")
+    payload = base_request(tmp_path, paths=[path], prompt="요약해줘", profile_name="anything")
+    assert parse_analyze_request(payload).profile_name == "anything"
 
 
 def test_invalid_timeout(tmp_path: Path) -> None:

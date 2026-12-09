@@ -223,3 +223,130 @@ def test_same_error_from_different_code_is_said_every_time() -> None:
     assert "same error" not in obs[0]
     assert "This is the same error as your previous step." in obs[1]
     assert "This is the same error as your previous step." in obs[2]
+
+
+def _answer_with_chart(chart: dict, tables=TABLES):
+    replies = iter(
+        [
+            json.dumps({"action": "python", "code": "result = tables['표'].groupby('부서')['값'].sum().to_frame()", "save_as": "합"}),
+            json.dumps({"action": "answer", "table": "합", "note": "끝", "chart": chart}, ensure_ascii=False),
+            json.dumps({"action": "answer", "table": "합", "note": "끝"}),
+        ]
+    )
+    seen: list[str] = []
+
+    def chat(messages):
+        seen.append(messages[-1]["content"])
+        return next(replies)
+
+    return step_engine.run("질문", tables, chat), seen
+
+
+def test_chart_on_the_answer_table_is_kept() -> None:
+    """차트는 답 표의 열로 그린다. 묶음 기준 index(부서)도 보여 주는 표에서는 열이다."""
+    res, _ = _answer_with_chart({"type": "vertical_bar", "labels": "부서", "values": ["값"]})
+    assert res.stopped == "answered"
+    assert res.chart == {"type": "vertical_bar", "labels": "부서", "values": ["값"]}
+
+
+def test_chart_that_cannot_be_drawn_is_dropped_and_the_answer_stays() -> None:
+    """그릴 수 없는 차트 때문에 답을 막지 않는다. 차트만 빼고 그 이유를 남긴다."""
+    res, seen = _answer_with_chart({"type": "line", "labels": "월", "values": ["값"]})
+    assert res.stopped == "answered"
+    assert len(seen) == 2  # 질문, 첫 단계 결과. 차트 때문에 다시 묻지 않았다
+    assert res.chart is None
+    assert "chart columns ['월'] are not in the answer table" in res.chart_problem
+
+
+def test_app_answer_says_the_chart_was_not_drawn() -> None:
+    replies = iter(
+        [
+            json.dumps({"action": "python", "code": "result = tables['표'].groupby('부서')['값'].sum().to_frame()", "save_as": "합"}),
+            json.dumps({"action": "answer", "table": "합", "note": "끝", "chart": {"type": "pie", "labels": "월", "values": ["값"]}}),
+        ]
+    )
+    table, reply, meta = step_engine.answer_for_app(TABLES["표"], "질문", lambda messages: next(replies))
+    assert list(table.columns) == ["부서", "값"]
+    assert "chart" not in meta and "chart_path" not in meta
+    assert "차트는 그리지 못했습니다" in reply and "월" in meta["chart_problem"]
+
+
+def test_app_answer_draws_the_chart(tmp_path, monkeypatch) -> None:
+    monkeypatch.setenv("EXCEL_ANALYZER_CHARTS_DIR", str(tmp_path))
+    replies = iter(
+        [
+            json.dumps({"action": "python", "code": "result = tables['표'].groupby('부서')['값'].sum().to_frame()", "save_as": "합"}),
+            json.dumps({"action": "answer", "table": "합", "note": "끝", "chart": {"type": "pie", "labels": "부서", "values": ["값"]}}),
+        ]
+    )
+    table, _, meta = step_engine.answer_for_app(TABLES["표"], "질문", lambda messages: next(replies))
+    assert list(table.columns) == ["부서", "값"]
+    assert meta["chart"]["type"] == "pie"
+    assert meta["chart_path"].startswith(str(tmp_path))
+
+
+def _sheet_file(tmp_path, name: str, frame: pd.DataFrame):
+    """앱처럼 파일에서 읽은 표 (어느 파일·시트를 통째로 읽었는지 attrs에 남는다)."""
+    from core.io.excel_loader import SOURCE_ATTRS_KEY
+
+    path = tmp_path / name
+    frame.to_excel(path, index=False, sheet_name="시트")
+    read = frame.copy()
+    read.attrs[SOURCE_ATTRS_KEY] = {"path": str(path), "sheet": "시트", "shape": list(read.shape), "columns": [str(c) for c in read.columns]}
+    return read
+
+
+def test_one_table_starts_with_the_read_table_and_its_raw_cells(tmp_path) -> None:
+    df = _sheet_file(tmp_path, "a.xlsx", pd.DataFrame({"이름": ["가"], "값": [1]}))
+    tables, notes = step_engine.start(df)
+    assert list(tables) == ["표", "원본_셀"]
+    assert notes == {}  # 표 하나면 설명은 지시문에 있다 (C2 전과 같은 메시지)
+
+
+def test_one_table_gets_the_prompt_from_before_the_table_notes_moved() -> None:
+    seen: list[list[dict[str, str]]] = []
+
+    def chat(messages):
+        seen.append(messages)
+        return '{"action": "answer", "table": "표", "note": "끝"}'
+
+    step_engine.answer_for_app(TABLES["표"], "질문", chat)
+    system, first = seen[0][0]["content"], seen[0][1]["content"]
+    assert system == step_engine.SYSTEM_PROMPT
+    assert step_engine.ONE_TABLE in system and step_engine.SEVERAL_TABLES not in system
+    assert '--- "표" ---' in first
+
+
+def test_several_tables_keep_their_names_and_each_gets_its_raw_cells(tmp_path) -> None:
+    a = _sheet_file(tmp_path, "a.xlsx", pd.DataFrame({"이름": ["가"], "값": [1]}))
+    b = _sheet_file(tmp_path, "b.xlsx", pd.DataFrame({"이름": ["나"], "값": [2]}))
+    tables, notes = step_engine.start([("a.xlsx", a), ("b.xlsx", b)])
+    assert list(tables) == ["a.xlsx", "a.xlsx 원본_셀", "b.xlsx", "b.xlsx 원본_셀"]
+    assert notes["b.xlsx"].startswith("file b.xlsx, sheet '시트'")
+    assert notes["b.xlsx 원본_셀"].endswith('(same sheet as "b.xlsx")')
+
+
+def test_first_message_says_what_each_table_is() -> None:
+    seen: list[str] = []
+
+    def chat(messages):
+        seen.append(messages[0]["content"])
+        seen.append(messages[-1]["content"])
+        return '{"action": "answer", "table": "가", "note": "끝"}'
+
+    step_engine.run("질문", {"가": TABLES["표"], "나": TABLES["표"]}, chat, notes={"가": "첫 표 설명"})
+    assert seen.pop(0) == step_engine.SEVERAL_TABLES_PROMPT
+    assert '--- "가": 첫 표 설명 ---' in seen[0]
+    assert '--- "나" ---' in seen[0]
+
+
+def test_app_answer_takes_several_tables() -> None:
+    replies = iter(
+        [
+            json.dumps({"action": "python", "code": "result = pd.concat([tables['a'], tables['b']])", "save_as": "합침"}),
+            json.dumps({"action": "answer", "table": "합침", "note": "끝"}),
+        ]
+    )
+    table, _, meta = step_engine.answer_for_app([("a", TABLES["표"]), ("b", TABLES["표"])], "질문", lambda m: next(replies))
+    assert len(table) == 6
+    assert meta["engine_tables"][:2] == ["a", "b"]

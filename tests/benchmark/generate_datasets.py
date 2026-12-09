@@ -288,8 +288,12 @@ from tests.benchmark.heldout9 import WRITERS as _HELDOUT9_WRITERS  # noqa: E402
 DATASETS.update(_HELDOUT9_WRITERS)
 
 from tests.benchmark.heldout10 import WRITERS as _HELDOUT10_WRITERS  # noqa: E402
+from tests.benchmark.heldout11 import WRITERS as _HELDOUT11_WRITERS  # noqa: E402
+from tests.benchmark.heldout12 import WRITERS as _HELDOUT12_WRITERS  # noqa: E402
 
 DATASETS.update(_HELDOUT10_WRITERS)
+DATASETS.update(_HELDOUT11_WRITERS)
+DATASETS.update(_HELDOUT12_WRITERS)
 
 
 def ensure_datasets(datasets_dir: Path | None = None, *, force: bool = False) -> dict[str, Path]:
@@ -301,6 +305,11 @@ def ensure_datasets(datasets_dir: Path | None = None, *, force: bool = False) ->
         if force or not path.is_file():
             fn(path)
         out[name] = path
+    # 여러 파일 문항(cases/multi.yaml)의 표도 같은 폴더에 만든다. 이름은 겹치지 않는다.
+    from tests.benchmark_multi.generate_datasets import ensure_datasets as ensure_multi_datasets
+
+    for name, path in ensure_multi_datasets(root, force=force).items():
+        out.setdefault(name, path)
     return out
 
 

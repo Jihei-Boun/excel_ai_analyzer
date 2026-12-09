@@ -1,5 +1,7 @@
 # 프로젝트 파일 구조
 
+> **지난 구조 기록입니다.** 2026-12 단계 엔진으로 바꾸면서 계획 엔진·라우팅·통합·PandasAI·프로필은 지워졌습니다. 지금 구조는 [README](../../README.md#project-structure)를 보세요.
+
 Excel AI Analyzer의 디렉터리·모듈 역할을 Phase 5~12 기준으로 정리한 학습 노트입니다.  
 UI(`ui/`)와 도메인 로직(`core/`)을 분리하고, 단일 파일 분석은 **AnalysisPlan 파이프라인 우선**입니다.
 

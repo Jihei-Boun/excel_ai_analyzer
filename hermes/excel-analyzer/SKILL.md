@@ -1,7 +1,7 @@
 ---
 name: excel-analyzer
 description: 직접 호출 함수 아님. skills_list·skill_view로 읽고 지침대로 terminal 도구 사용
-version: 1.4.1
+version: 1.5.0
 platforms: [linux]
 metadata:
   hermes:
@@ -108,7 +108,7 @@ python3 ${HERMES_SKILL_DIR}/connect.py --task analyze --file /절대/경로/파�
 - `text`는 분석기가 쓴 설명이다. 표와 다른 숫자가 `text`에 있으면 표의 숫자를 따른다.
 - 열 이름에 `(%)`가 붙은 값은 이미 백분율이다. 100을 다시 곱하지 않는다.
 - `fallback_unverified`가 true이면 분석 계획 검증을 거치지 않은 대체 경로의 결과다. 답변 첫 문장에 다음 문장을 그대로 넣는다. “이 결과는 검증 단계를 거치지 않았으니 원본과 대조해 확인해 주세요.”
-- `status`가 `cannot_plan`이면 분석기가 질문을 계산 계획으로 바꾸지 못했다는 뜻이다. 이때도 `answer`를 그대로 전한다. `answer`가 없으면 `error.message`를 따옴표로 감싸 한 글자도 바꾸지 않고 그대로 전하고, 질문을 고쳐 다시 물어 달라고 한다. 메시지의 예시를 바꾸거나 순서를 뒤집지 않는다. 질문을 스스로 고쳐 다시 실행하지 않는다.
+- `status`가 `cannot_plan`이면 분석기가 답을 내지 않았다는 뜻이다. `error.code`가 `needs_clarification`이면 분석기가 답하기 전에 사용자에게 물은 것이고, `error.message`가 그 물음이다. 이때도 `answer`를 그대로 전한다. `answer`가 없으면 `error.message`를 따옴표로 감싸 한 글자도 바꾸지 않고 그대로 전하고, 질문을 고쳐 다시 물어 달라고 한다. 메시지의 예시를 바꾸거나 순서를 뒤집지 않는다. 질문을 스스로 고쳐 다시 실행하지 않는다.
 - `structural_state`가 `passed`여도 답이 맞다는 보증은 아니다. 검증을 다 했다고 말하지 않는다.
 
 ## 셀과 범위 조회 (read_range)

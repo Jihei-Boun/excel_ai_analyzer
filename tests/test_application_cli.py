@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-import io
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 
-import pytest
 
 from core.application.contracts import CLI_EXIT_CODES
 from tests.application_support import base_request, write_table
@@ -33,18 +31,20 @@ def _run_cli(payload: str, *, extra_env: dict[str, str] | None = None) -> subpro
     )
 
 
-def test_cli_stdin_json_to_stdout_json(tmp_path: Path, route_kind) -> None:
-    route_kind("summary")
+def test_cli_stdin_json_to_stdout_json(tmp_path: Path) -> None:
+    """모델이 없는 곳(닫힌 포트)으로 보내도 stdout에는 JSON 하나만 나온다."""
     path = write_table(tmp_path / "input.xlsx")
-    payload = base_request(tmp_path, paths=[path], prompt="이 파일 요약해줘")
+    payload = base_request(
+        tmp_path,
+        paths=[path],
+        prompt="이 파일 요약해줘",
+        extra={"model": {"base_url": "http://127.0.0.1:9", "name": "m"}},
+    )
     result = _run_cli(json.dumps(payload))
-    assert result.returncode == CLI_EXIT_CODES["success"]
     parsed = json.loads(result.stdout)
-    assert parsed["status"] == "success"
     assert parsed["request_id"] == "req-1"
+    assert parsed["status"] == "model_unavailable"
     assert result.stdout.strip().startswith("{")
-    json.loads(result.stdout)
-    assert "분석" in result.stderr or "INFO" in result.stderr or result.stderr == "" or "core.application" in result.stderr
 
 
 def test_cli_malformed_json() -> None:
@@ -84,7 +84,7 @@ def test_cli_invalid_request_exit_code(tmp_path: Path) -> None:
         assert result.stdout.strip() != result.stderr.strip()
 
 
-def test_cli_closed_port_integrate_exit_code(tmp_path: Path) -> None:
+def test_cli_closed_port_exit_code(tmp_path: Path) -> None:
     left = write_table(tmp_path / "customers.xlsx", {"고객ID": ["C1"], "매출": [10]})
     right = write_table(tmp_path / "grades.xlsx", {"고객ID": ["C1"], "등급": ["A"]})
     payload = base_request(
@@ -98,30 +98,6 @@ def test_cli_closed_port_integrate_exit_code(tmp_path: Path) -> None:
     parsed = json.loads(result.stdout)
     assert parsed["status"] == "model_unavailable"
     assert parsed["error"]["code"] == "model_unavailable"
-    assert parsed["error"]["exception_type"] == "ConnectionError"
+    assert parsed["error"]["exception_type"] in {"ConnectionError", "ProxyError"}  # 테스트는 닫힌 프록시를 거친다
     assert parsed["artifacts"] == []
     assert result.returncode == CLI_EXIT_CODES["model_unavailable"]
-    assert result.returncode != 0
-
-
-def test_cli_generic_integrate_exception_exit_code(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    def boom(*_args, **_kwargs):
-        raise RuntimeError("integrate stage failed")
-
-    monkeypatch.setattr("core.routing.route_multi.try_integrate_pipeline", boom)
-    left = write_table(tmp_path / "left.xlsx", {"항목": ["A"], "값": [1]})
-    right = write_table(tmp_path / "right.xlsx", {"항목": ["B"], "값": [2]})
-    payload = base_request(tmp_path, paths=[left, right], prompt="선택한 파일들을 통합해줘")
-    monkeypatch.setattr(sys, "stdin", io.StringIO(json.dumps(payload)))
-    from core.application.cli import main
-
-    code = main()
-    parsed = json.loads(capsys.readouterr().out)
-    assert parsed["status"] == "execution_failed"
-    assert parsed["error"]["exception_type"] == "RuntimeError"
-    assert parsed["artifacts"] == []
-    assert code == CLI_EXIT_CODES["execution_failed"]

@@ -1,6 +1,6 @@
-"""시제품: LLM이 표를 보면서 한 단계씩 일하는 엔진.
+"""새 엔진: LLM이 표를 보면서 한 단계씩 일한다. 앱의 분석 질문은 이 엔진이 답한다.
 
-앱과 분리된 실험이다. 한 번에 계획을 다 쓰는 대신, 모델이 매 단계 하나의 행동을 고르고
+한 번에 계획을 다 쓰는 대신, 모델이 매 단계 하나의 행동을 고르고
 코드가 실행해 중간 표를 돌려준다. 모델은 그 결과를 보고 다음 단계를 정한다.
 
 행동 (JSON 한 개):
@@ -8,6 +8,7 @@
   {"action": "python", "code": "...", "save_as": "<새 표 이름>", "why": "..."}
       code 안에서 tables[...] 로 표를 읽고, 마지막에 result 에 DataFrame 을 넣는다.
   {"action": "answer", "table": "<이름>", "note": "..."}
+  {"action": "ask", "message": "..."}   되묻기·자료 없음: 표 없이 사용자에게 할 말만 돌려준다.
 
 코드가 하는 일은 실행과 사실 확인(행 수 변화, 빈 결과, 오류)을 알려 주는 것뿐이다.
 """
@@ -15,7 +16,7 @@
 from __future__ import annotations
 
 import json
-import os
+from pathlib import Path
 import re
 import time
 import traceback
@@ -26,18 +27,22 @@ import numpy as np
 import pandas as pd
 
 from core.analysis import sandbox
+from core.display import chart_draw
 from core.io.excel_loader import SOURCE_ATTRS_KEY
 
 MAX_STEPS = 24
 PREVIEW_ROWS = 40
 
-SYSTEM_PROMPT = """You are a careful spreadsheet analyst. You answer the user's question about Excel tables
+_PROMPT = """You are a careful spreadsheet analyst. You answer the user's question about Excel tables
 by working step by step with pandas, the way a person works in Excel: look, transform, check, continue.
 
 Each turn you reply with exactly ONE JSON object, one of:
 {"action": "look", "table": "<name>", "rows": "all"}
 {"action": "python", "why": "<what this step does>", "code": "<python>", "save_as": "<new table name>"}
-{"action": "answer", "table": "<name of the final table>", "note": "<one or two sentences for the user>"}
+{"action": "answer", "table": "<name of the final table>", "note": "<one or two sentences for the user>",
+ "chart": {"type": "vertical_bar|horizontal_bar|line|pie|scatter", "labels": "<column>", "values": ["<column>"]}}
+Add "chart" only when the user asks for a chart. It is drawn from the final table: "labels" names each bar,
+point or slice; "values" are the number columns.
 {"action": "ask", "message": "<to the user: what is unclear or missing, and what you need to answer>"}
 Use "ask" instead of answering when the question can be read in more than one materially different way,
 or when the data it needs is not in the tables. Do not guess and do not answer from made-up data.
@@ -49,13 +54,21 @@ Rules for python steps:
 - Never type numbers from the table into the code; compute them from the data.
 - You will see the step's output (or the error). Check it before moving on. If it is wrong, fix it.
 
-Tables you start with:
-- "표": the sheet as the app read it (header guessed by the app; it may be wrong).
-- "원본_셀": the raw sheet cells with no header (row 0 = first sheet row). Use it when the header,
-  merged cells, subtotal/total rows or notes need your own judgment.
+<<TABLES>>
 
 The final table must contain exactly what the question asks for, in the requested layout and order.
 Leave out rows and columns the question did not ask for. Answer in the user's language."""
+
+# 표 하나일 때는 C2(25706d3) 전과 글자 하나까지 같은 지시문을 쓴다. C2가 표 설명을 첫 메시지로 옮긴 뒤
+# 같은 29문항에서 경고 없는 오답이 5 -> 8로 늘었다 (12-08 밤 같은 시간대 비교). 그 옮김은 표 이름이
+# 바뀌는 여러 파일·시트에만 필요하므로 거기서만 쓴다.
+ONE_TABLE = """Tables you start with:
+- "표": the sheet as the app read it (header guessed by the app; it may be wrong).
+- "원본_셀": the raw sheet cells with no header (row 0 = first sheet row). Use it when the header,
+  merged cells, subtotal/total rows or notes need your own judgment."""
+SEVERAL_TABLES = "The first message lists the tables you start with and says what each one is."
+SYSTEM_PROMPT = _PROMPT.replace("<<TABLES>>", ONE_TABLE)
+SEVERAL_TABLES_PROMPT = _PROMPT.replace("<<TABLES>>", SEVERAL_TABLES)
 
 
 
@@ -76,25 +89,68 @@ class RunResult:
     note: str
     steps: list[Step] = field(default_factory=list)
     stopped: str = ""
+    chart: dict[str, Any] | None = None  # 모델이 답과 함께 고른 차트 (답 표의 열로 그린다)
+    chart_problem: str | None = None  # 차트를 그릴 수 없었던 이유. 답은 그대로 낸다.
 
 
-def starting_tables(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    """엔진이 처음 받는 표. 앱이 읽은 표("표")와, 가능하면 그 시트의 원래 칸("원본_셀").
+def shown_table(df: pd.DataFrame) -> pd.DataFrame:
+    """사용자에게 보여 줄 모양. 묶음 기준처럼 이름 붙은 index는 열로 꺼낸다. 이름 없는 index는 행 번호일 뿐이다."""
+    named = any(name is not None for name in df.index.names)
+    return df.reset_index(drop=not named)
+
+
+# 표가 여러 개면 표마다 무엇인지 첫 메시지에 적는다 (SEVERAL_TABLES_PROMPT). 표 하나면 지시문(SYSTEM_PROMPT)에 있다.
+READ_NOTE = "the sheet as the app read it (header guessed by the app; it may be wrong)"
+RAW_NOTE = (
+    "the raw sheet cells with no header (row 0 = first sheet row). Use it when the header, "
+    "merged cells, subtotal/total rows or notes need your own judgment"
+)
+
+Source = pd.DataFrame | list[tuple[str, pd.DataFrame]]
+
+
+def _raw_cells(df: pd.DataFrame) -> tuple[pd.DataFrame | None, str]:
+    """df가 어느 시트를 통째로 읽은 표이면 그 시트의 원래 칸과 '파일, 시트' 설명을 돌려준다.
 
     원래 칸은 df가 그 시트를 통째로 읽은 표일 때만 준다. 필터로 줄였거나 여러 파일을
     합친 표에 시트 전체를 같이 주면 둘이 서로 다른 데이터가 된다.
     """
-    tables = {"표": df}
     source = df.attrs.get(SOURCE_ATTRS_KEY)
     if not isinstance(source, dict):
-        return tables
+        return None, ""
+    where = f"file {Path(str(source.get('path'))).name}, sheet {source.get('sheet')!r}"
     if list(df.shape) != source.get("shape") or [str(c) for c in df.columns] != source.get("columns"):
-        return tables
+        return None, where
     try:
-        tables["원본_셀"] = pd.read_excel(source["path"], sheet_name=source["sheet"], header=None)
+        return pd.read_excel(source["path"], sheet_name=source["sheet"], header=None), where
     except Exception:  # noqa: BLE001 — 파일이 지워졌거나 못 읽으면 앱이 읽은 표만 준다
-        pass
-    return tables
+        return None, where
+
+
+def start(source: Source) -> tuple[dict[str, pd.DataFrame], dict[str, str]]:
+    """엔진이 처음 받는 표와 그 설명.
+
+    표 하나면 앱이 읽은 표("표")와, 가능하면 그 시트의 원래 칸("원본_셀"). 설명은 지시문에 있으므로 비워 둔다.
+    표가 여러 개(파일 여러 개·시트 여러 개)면 표마다 받은 이름 그대로, 원래 칸은 "<이름> 원본_셀".
+    """
+    named = [("표", source)] if isinstance(source, pd.DataFrame) else list(source)
+    single = isinstance(source, pd.DataFrame)
+    tables: dict[str, pd.DataFrame] = {}
+    notes: dict[str, str] = {}
+    for name, df in named:
+        raw, where = _raw_cells(df)
+        tables[name] = df
+        notes[name] = f"{where}: {READ_NOTE}" if where else READ_NOTE
+        if raw is not None:
+            raw_name = "원본_셀" if single else f"{name} 원본_셀"
+            tables[raw_name] = raw
+            notes[raw_name] = f"{RAW_NOTE} (same sheet as \"{name}\")"
+    return tables, ({} if single else notes)
+
+
+def starting_tables(df: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    """start(df)의 표만 (설명 없이 표만 쓰는 곳용)."""
+    return start(df)[0]
 
 
 def _column_names(df: pd.DataFrame) -> list[Any]:
@@ -162,14 +218,16 @@ def run(
     *,
     max_steps: int = MAX_STEPS,
     on_step: Callable[[Step], None] | None = None,
+    notes: dict[str, str] | None = None,
 ) -> RunResult:
     tables = dict(tables)
+    notes = notes or {}  # 설명이 있으면 표 목록은 첫 메시지에, 없으면 지시문에 (표 하나: "표", "원본_셀")
     intro = [f"Question: {question}", "", "Starting tables:"]
     for name, df in tables.items():
-        intro.append(f'--- "{name}" ---')
+        intro.append(f'--- "{name}": {notes[name]} ---' if notes.get(name) else f'--- "{name}" ---')
         intro.append(_preview(df, "all" if len(df) <= 60 else PREVIEW_ROWS))
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": SEVERAL_TABLES_PROMPT if notes else SYSTEM_PROMPT},
         {"role": "user", "content": "\n".join(intro)},
     ]
     steps: list[Step] = []
@@ -201,8 +259,15 @@ def run(
                 steps.append(Step(kind, act, obs, time.time() - t0))
                 messages.append({"role": "user", "content": obs})
                 continue
+            chart = act.get("chart") or None
+            # 그릴 수 없는 차트는 빼고 답은 그대로 낸다 (확인 실패는 경고와 함께 물러난다).
+            # 모델에게 되돌리면 요청하지 않은 차트 때문에 답 대신 사용자에게 차트를 되물었다 (12-07 측정, 6문항).
+            problem = chart_draw.check(chart, shown_table(tables[name])) if chart else None
             steps.append(Step(kind, act, "final", time.time() - t0))
-            return RunResult(tables[name], str(act.get("note") or ""), steps, "answered")
+            note = str(act.get("note") or "")
+            if problem:
+                return RunResult(tables[name], note, steps, "answered", None, problem)
+            return RunResult(tables[name], note, steps, "answered", chart)
 
         if kind == "look":
             name = str(act.get("table"))
@@ -266,24 +331,17 @@ def ollama_chat(model: str, base_url: str = "http://localhost:11434", timeout: i
     return _chat
 
 
-ENGINE_ENV = "EXCEL_ANALYZER_ENGINE"
-
 NOT_FOUND_REPLY = "단계 한도 안에 답을 찾지 못했습니다. 질문을 더 구체적으로 바꿔 다시 물어봐 주세요."
 
 
-def enabled() -> bool:
-    """분석 질문은 기본으로 이 엔진이 맡는다. EXCEL_ANALYZER_ENGINE=plan 이면 기존 엔진(계획 한 번에 세우기)."""
-    return os.environ.get(ENGINE_ENV, "").strip().lower() != "plan"
-
-
 def answer_for_app(
-    df: pd.DataFrame,
+    source: Source,
     question: str,
     chat: Callable[[list[dict[str, str]]], str],
 ) -> tuple[pd.DataFrame | None, str, dict[str, Any]]:
-    """앱의 run_analysis와 같은 모양 (결과 표, 답변 문장, meta)으로 돌려준다."""
-    tables = starting_tables(df)
-    res = run(question, tables, chat)
+    """표 하나(DataFrame) 또는 여러 개([(이름, DataFrame)])에 대한 질문에 답한다. (결과 표, 답변 문장, meta)."""
+    tables, notes = start(source)
+    res = run(question, tables, chat, notes=notes)
     code = "\n\n".join(
         f"# {s.detail.get('why') or s.detail.get('save_as') or ''}\n{s.detail.get('code')}".strip()
         for s in res.steps
@@ -300,11 +358,21 @@ def answer_for_app(
     if code:
         meta["code"] = code
     if res.stopped == "answered" and res.answer is not None:
-        table = res.answer
-        # 묶음 기준처럼 이름 붙은 index는 열로 꺼내 보여준다. 이름 없는 index는 행 번호일 뿐이다.
-        named = any(name is not None for name in table.index.names)
-        table = table.reset_index(drop=not named)
-        return table, res.note or "분석 결과입니다.", meta
+        table = shown_table(res.answer)
+        reply = res.note or "분석 결과입니다."
+        meta["answer_table"] = str(res.steps[-1].detail.get("table"))  # 모델이 붙인 답 표 이름 (변환 결과 시트 이름에 쓴다)
+        problem = res.chart_problem
+        if res.chart:
+            meta["chart"] = res.chart
+            path = chart_draw.draw(res.chart, table, title=question)
+            if path:
+                meta["chart_path"] = path
+            else:
+                problem = "drawing failed"
+        if problem:
+            meta["chart_problem"] = problem
+            reply += f"\n\n(차트는 그리지 못했습니다: {problem})"
+        return table, reply, meta
     if res.stopped == "asked":
         return None, res.note, meta
     return None, NOT_FOUND_REPLY, meta

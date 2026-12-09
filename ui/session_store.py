@@ -8,16 +8,6 @@ from core.constants import (
     DEFAULT_OLLAMA_BASE_URL,
     DEFAULT_OLLAMA_MODEL,
 )
-from core.profile_loader import load_profile
-
-# 하위 호환: 프로필 YAML의 suggested_prompts를 재노출
-_generic = load_profile("generic")
-_budget = load_profile("budget")
-
-RECOMMENDED_PROMPTS = _generic["suggested_prompts"]
-MULTI_FILE_PROMPTS = _generic["suggested_prompts_multi_file"]
-MULTI_SHEET_PROMPTS = _generic["suggested_prompts_multi_sheet"]
-BUDGET_PROMPTS = _budget["suggested_prompts"]
 
 ANALYSIS_RESULT_KEYS = (
     "selected_df",
@@ -84,11 +74,6 @@ def init_session_state() -> None:
         "analysis_mode": "single",  # "single" | "multi"
         "uploader_nonce": 0,
         "_uploader_hidden_counts": {},
-        "analysis_profile": "generic",
-        "budget_table_mode": False,
-        "profile_manually_set": False,
-        "suggested_profile": "generic",
-        "suggested_profile_score": 0,
         "selected_df": None,
         "analysis_filter_df": None,
         "operation_result": None,

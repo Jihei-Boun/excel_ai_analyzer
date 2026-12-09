@@ -18,9 +18,7 @@ from core.application.contracts import CLI_EXIT_CODES
 from core.application.wrapper_config import load_operator_config
 from core.application.wrapper_paths import is_inside
 from core.application.wrapper_run import ProcessLaunch, request_cancel, run_job
-from core.constants import MERGES_DIR, active_merges_dir
-from core.display.chart_utils import charts_dir
-from core.integrate.integrate_pipeline import _export_merges_dir
+from core.constants import MERGES_DIR, active_charts_dir, active_merges_dir
 from core.io.export_utils import export_sheets_xlsx
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -115,8 +113,7 @@ def test_default_export_dirs_stay_shared_without_env(monkeypatch: pytest.MonkeyP
     monkeypatch.delenv("EXCEL_ANALYZER_MERGES_DIR", raising=False)
     monkeypatch.delenv("EXCEL_ANALYZER_CHARTS_DIR", raising=False)
     assert active_merges_dir() == MERGES_DIR
-    assert _export_merges_dir() == MERGES_DIR
-    assert charts_dir() == ROOT / "exports" / "charts"
+    assert active_charts_dir() == ROOT / "exports" / "charts"
 
 
 def test_env_redirects_merge_and_chart_dirs(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -131,8 +128,8 @@ def test_env_redirects_merge_and_chart_dirs(tmp_path: Path, monkeypatch: pytest.
         assert saved.is_file()
         assert "dev2-isolation-probe.xlsx" not in {path.name for path in MERGES_DIR.glob("*")}
         assert {path.name for path in MERGES_DIR.glob("*")} == before
-        assert _export_merges_dir() == merges
-        assert charts_dir() == charts
+        assert active_merges_dir() == merges
+        assert active_charts_dir() == charts
     finally:
         leaked = MERGES_DIR / "dev2-isolation-probe.xlsx"
         if leaked.is_file():
@@ -146,63 +143,6 @@ def test_prefix_lookalike_is_outside(tmp_path: Path) -> None:
     evil.mkdir()
     assert is_inside(root / "file.xlsx", root) is False or not (root / "file.xlsx").exists()
     assert is_inside(evil / "file.xlsx", root) is False
-
-
-def test_rule_summary_publishes_nothing_and_keeps_inputs(tmp_path: Path, route_kind) -> None:
-    route_kind('summary')
-    sales = _copy_fixture(tmp_path)
-    before = sales.read_bytes()
-    config = _config(tmp_path)
-    response, code = run_job(config, _request(sales, request_id="summary-1"))
-    assert code == 0
-    assert response["status"] == "success"
-    assert response["structural_state"] == "not_run"
-    assert response["semantic_correctness_guaranteed"] is False
-    assert response["artifacts"] == []
-    assert sales.read_bytes() == before
-    meta = json.loads((config.workspace_root / response["execution_id"] / "evidence" / "execution_meta.json").read_text())
-    assert meta["returncode"] == 0
-    assert meta["source"] == "direct"
-    assert meta["git_head"]
-    assert meta["input_hashes_before"][str(sales.resolve())] == meta["input_hashes_before"][str(sales.resolve())]
-    assert response["source_identity"]["diff_sha256"]
-
-
-def test_schema_table_is_published_after_hash_check(tmp_path: Path, route_kind) -> None:
-    route_kind('schema')
-    sales = _copy_fixture(tmp_path)
-    config = _config(tmp_path)
-    response, code = run_job(
-        config,
-        _request(sales, request_id="schema-1", prompt="컬럼 목록을 보여줘"),
-    )
-    assert code == 0
-    assert response["status"] == "success"
-    assert len(response["artifacts"]) == 1
-    published = Path(response["artifacts"][0]["path"])
-    assert published.is_file()
-    assert is_inside(published, config.publish_root)
-    assert published.stat().st_size == response["artifacts"][0]["size_bytes"]
-    import hashlib
-
-    assert hashlib.sha256(published.read_bytes()).hexdigest() == response["artifacts"][0]["sha256"]
-    loaded = pd.read_excel(published)
-    assert list(loaded.columns) == ["행 수", "열 수", "컬럼 목록"]
-
-
-def test_zero_row_stays_success_without_artifact(tmp_path: Path, route_kind) -> None:
-    route_kind('missing_rows')
-    sales = _copy_fixture(tmp_path)
-    config = _config(tmp_path)
-    response, code = run_job(
-        config,
-        _request(sales, request_id="zero-1", prompt="결측값이 있는 행만 보여줘"),
-    )
-    assert code == 0
-    assert response["status"] == "success"
-    assert response["structural_state"] == "not_run"
-    assert response["data"]["shape"] == [0, 0]
-    assert response["artifacts"] == []
 
 
 def test_closed_port_matches_exit_code(tmp_path: Path) -> None:

@@ -8,7 +8,6 @@ import pandas as pd
 import streamlit as st
 
 from core.constants import CHAT_EXAMPLE_LIMIT, CHAT_PREVIEW_ROWS
-from core.suggest_prompts import suggest_example_prompts
 from ui.chat import process_user_prompt
 from ui.display import render_dataframe
 from ui.upload import (
@@ -85,23 +84,36 @@ def _render_analysis_mode_setting() -> None:
             st.rerun()
 
 
+# 표 내용과 상관없는 일반 예시. 열 이름이나 표 종류로 질문을 지어내지 않는다.
+_EXAMPLES_ONE_TABLE = (
+    "파일을 요약해줘",
+    "각 컬럼의 데이터 타입과 결측치 개수를 알려줘",
+    "첫 번째 숫자형 컬럼의 합계를 구해줘",
+    "범주형 컬럼별 행 개수를 표로 보여줘",
+)
+_EXAMPLES_FILES = (
+    "각 파일의 행 수와 컬럼 목록을 비교해줘",
+    "두 파일에서 공통으로 있는 컬럼을 알려줘",
+    "각 파일의 숫자형 컬럼 합계를 표로 비교해줘",
+    "두 파일을 공통 키로 병합한 결과를 보여줘",
+)
+_EXAMPLES_SHEETS = (
+    "각 시트의 행 수와 컬럼 목록을 비교해줘",
+    "시트별로 숫자형 컬럼 합계를 표로 비교해줘",
+    "시트 간 공통 컬럼을 알려줘",
+    "파일을 요약해줘",
+)
+
+
 def _example_prompts() -> list[str]:
-    """모드·업로드 데이터에 맞춰 채팅 예시 질문을 고른다."""
-    profile_name = str(st.session_state.get("analysis_profile") or "").strip().lower()
-    if not profile_name:
-        profile_name = (
-            "budget" if st.session_state.get("budget_table_mode") else "generic"
-        )
-    multi_sheet = is_multi_sheet_analysis() or is_cross_file_sheet_analysis()
-    multi_file = is_multi_file_analysis()
-    df = get_analysis_df()
-    return suggest_example_prompts(
-        df,
-        profile_name=profile_name,
-        multi_file=multi_file,
-        multi_sheet=multi_sheet,
-        limit=CHAT_EXAMPLE_LIMIT,
-    )
+    """모드에 맞는 채팅 예시 질문."""
+    if is_multi_file_analysis():
+        examples = _EXAMPLES_FILES
+    elif is_multi_sheet_analysis() or is_cross_file_sheet_analysis():
+        examples = _EXAMPLES_SHEETS
+    else:
+        examples = _EXAMPLES_ONE_TABLE
+    return list(examples[:CHAT_EXAMPLE_LIMIT])
 
 
 def _render_chat_history() -> None:

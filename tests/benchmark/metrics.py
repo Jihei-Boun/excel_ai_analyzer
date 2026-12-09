@@ -232,10 +232,13 @@ def summarize_results(
     return summary
 
 
-def save_summary(summary: dict[str, Any], results_dir: Path) -> Path:
+def save_summary(summary: dict[str, Any], results_dir: Path, run_dir: Path | None = None) -> Path:
+    """결과를 run_dir(기본 results_dir/runs)에 시각 이름으로 쓰고, results_dir/latest.json도 바꾼다."""
+    run_dir = run_dir or results_dir / "runs"
+    run_dir.mkdir(parents=True, exist_ok=True)
     results_dir.mkdir(parents=True, exist_ok=True)
     stamp = datetime.now().strftime("%Y-%m-%d_%H%M%S")
-    path = results_dir / f"{stamp}.json"
+    path = run_dir / f"{stamp}.json"
     payload = _json_safe(summary)
     path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
     latest = results_dir / "latest.json"

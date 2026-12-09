@@ -1,0 +1,400 @@
+# heldout11: 사용자가 2026-12-03에 준비해 준 새 시험 세트 (표 3개, 질문 22개). 2026-12-03에 처음 열었다.
+# 종류: 요약 3, 빈 칸 행 3, 품질 3, 구조 3, 열 의미 3, 차트 7. 모두 사람이 답을 읽고 판정한다 (manual).
+# 요구사항 문장은 사용자의 '맞는 답의 기준' 그대로, notes 는 사용자의 '정답 값'과 '기대 차트·축'.
+# 행 번호는 엑셀 시트 행 번호 (4행 머리글, 5~16행 상세, 18행 메모). 지도 차트(22번)는 미지원으로 가정.
+- id: heldout11_01_summary
+  domain: heldout11
+  profile: generic
+  dataset: office_exhibitions.xlsx
+  question: 전시관 운영 시트에 뭐가 들어 있는지 팀원한테 짧게 설명해줘.
+  tags:
+  - heldout11
+  - user_written
+  - summary
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 2026년 3~5월 전시관별 운영 기록, 상세 12행 × 8열. 운영월·권역·전시관·운영일·입장객을 기록. 담당자 공란 2행, 운영일 표기 혼용.'
+    requirements:
+    - text: 1) 표의 주제와 기간, 상세 12행·8열을 말한다.
+      manual: true
+    - text: 2) 주요 열과 담당자 공란 또는 운영일 표기 혼용을 짚는다.
+      manual: true
+- id: heldout11_02_summary
+  domain: heldout11
+  profile: generic
+  dataset: office_parcels.xlsx
+  question: 이 발송 대장 처음 보는데 어떤 걸 관리하는 표야? 눈에 띄는 것도 같이 말해줘.
+  tags:
+  - heldout11
+  - user_written
+  - summary
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 3~5월 소포 발송, 상세 12행 × 8열(고유 발송번호 11개). 발송월·권역·발송 방식·운임·소포 수를 기록. 발송-07 중복, 운임에 확인 중 포함.'
+    requirements:
+    - text: 1) 주제와 기록 범위, 주요 열을 설명한다.
+      manual: true
+    - text: 2) 상세 12행·8열임을 밝히고 중복 또는 운임에 문자가 섞인 점을 짚는다.
+      manual: true
+- id: heldout11_03_summary
+  domain: heldout11
+  profile: generic
+  dataset: office_content_reviews.xlsx
+  question: 콘텐츠 검수 기록은 어떤 데이터고 읽을 때 뭘 주의하면 돼?
+  tags:
+  - heldout11
+  - user_written
+  - summary
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 3~5월 매체별 검수 기록, 상세 12행 × 8열. 검수번호·검수월·매체·완료일·검수 건수·수정 건수 등을 기록. 완료일 공란과 수정 건수 범위 위반이 있음.'
+    requirements:
+    - text: 1) 주제·기간·주요 열과 상세 12행·8열을 명시한다.
+      manual: true
+    - text: 2) 완료일 공란이나 수정 건수 범위 위반을 짚는다.
+      manual: true
+- id: heldout11_04_missing_rows
+  domain: heldout11
+  profile: generic
+  dataset: office_exhibitions.xlsx
+  question: 전시관 운영표에서 담당자가 안 적힌 행만 찾아줘. 행 번호랑 운영번호도 줘.
+  tags:
+  - heldout11
+  - user_written
+  - missing_rows
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 엑셀 행 | 식별번호 / 6 | 전시-02 / 11 | 전시-07'
+    requirements:
+    - text: 1) 담당자가 실제 빈 상세 행만 정확히 찾는다.
+      manual: true
+    - text: 2) 엑셀 행 번호와 식별번호를 함께 적는다.
+      manual: true
+- id: heldout11_05_missing_rows
+  domain: heldout11
+  profile: generic
+  dataset: office_parcels.xlsx
+  question: 발송 담당이 누락된 건만 줄 번호하고 발송번호로 알려줘.
+  tags:
+  - heldout11
+  - user_written
+  - missing_rows
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 엑셀 행 | 식별번호 / 6 | 발송-02 / 13 | 발송-08'
+    requirements:
+    - text: 1) 담당자가 실제 빈 상세 행만 정확히 찾는다.
+      manual: true
+    - text: 2) 엑셀 행 번호와 식별번호를 함께 적는다.
+      manual: true
+- id: heldout11_06_missing_rows
+  domain: heldout11
+  profile: generic
+  dataset: office_content_reviews.xlsx
+  question: 완료일 비어 있는 검수 건의 엑셀 행 번호랑 검수번호 알려줘.
+  tags:
+  - heldout11
+  - user_written
+  - missing_rows
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 엑셀 행 | 식별번호 / 10 | 검수-06 / 13 | 검수-09'
+    requirements:
+    - text: 1) 완료일가 실제 빈 상세 행만 정확히 찾는다.
+      manual: true
+    - text: 2) 엑셀 행 번호와 식별번호를 함께 적는다.
+      manual: true
+- id: heldout11_07_quality
+  domain: heldout11
+  profile: generic
+  dataset: office_exhibitions.xlsx
+  question: 전시관 운영일을 날짜로 바꾸기 전에 표기 방식이 섞였는지 봐줘. 튀는 셀 위치도 같이.
+  tags:
+  - heldout11
+  - user_written
+  - quality
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 월일 한글 텍스트 F5 전시-01, F9 전시-05, F13 전시-09. 나머지 9셀은 YYYY-MM-DD 텍스트. 모두 2026년이며 달력상 유효.'
+    requirements:
+    - text: 1) 두 형식과 한글 형식 3개 셀 위치를 모두 식별한다.
+      manual: true
+    - text: 2) ISO 모양 값도 문자열임을 구분하고 유효한 날짜를 오류라고 단정하지 않는다.
+      manual: true
+- id: heldout11_08_quality
+  domain: heldout11
+  profile: generic
+  dataset: office_parcels.xlsx
+  question: 발송 대장에 똑같이 들어간 줄이나 운임에 숫자가 아닌 게 있는지 확인해줘.
+  tags:
+  - heldout11
+  - user_written
+  - quality
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 완전 중복 11·12행 발송-07. F8 발송-04의 운임은 확인 중.'
+    requirements:
+    - text: 1) 완전 중복 두 행과 발송번호를 모두 적는다.
+      manual: true
+    - text: 2) 숫자 열의 문자 값과 셀 주소를 적는다. 없는 중복이나 운임 문제를 추가하지 않는다.
+      manual: true
+- id: heldout11_09_quality
+  domain: heldout11
+  profile: generic
+  dataset: office_content_reviews.xlsx
+  question: 수정 건수가 0보다 작거나 검수 건수보다 큰 줄 있으면 위치랑 숫자 둘 다 알려줘.
+  tags:
+  - heldout11
+  - user_written
+  - quality
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: G10 검수-06 = -2, 검수 22. G13 검수-09 = 24, 검수 21.'
+    requirements:
+    - text: 1) 음수와 검수 건수 초과 사례를 모두 찾는다.
+      manual: true
+    - text: 2) 각 셀·검수번호·두 건수를 적는다. 완료일 공란을 범위 위반으로 세지 않는다.
+      manual: true
+- id: heldout11_10_schema
+  domain: heldout11
+  profile: generic
+  dataset: office_exhibitions.xlsx
+  question: 전시관 운영표에 열이 몇 개야? 왼쪽부터 이름이랑 셀에 저장된 형식도 알려줘.
+  tags:
+  - heldout11
+  - user_written
+  - schema
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 열 | 이름 | 저장 형식 / A | 운영번호 | 문자 / B | 운영월 | 문자(월) / C | 권역 | 문자 / D | 전시관 | 문자 / E | 담당자 | 문자·공란 / F | 운영일 | 문자(날짜 두 형식) / G | 입장객 | 숫자 / H | 구분 | 문자'
+    requirements:
+    - text: 1) 머리글 8개를 원본 열 순서로 적는다.
+      manual: true
+    - text: 2) 논리적 의미와 셀의 저장 형식을 구별하고 혼합 또는 공란을 표기한다.
+      manual: true
+- id: heldout11_11_schema
+  domain: heldout11
+  profile: generic
+  dataset: office_parcels.xlsx
+  question: 소포 발송 대장 머리글 순서대로 뽑아줘. 운임처럼 형식이 섞인 열도 따로 표시해줘.
+  tags:
+  - heldout11
+  - user_written
+  - schema
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 열 | 이름 | 저장 형식 / A | 발송번호 | 문자 / B | 발송월 | 문자(월) / C | 권역 | 문자 / D | 발송 방식 | 문자 / E | 담당자 | 문자·공란 / F | 운임(원) | 숫자·문자 혼합 / G | 소포 수 | 숫자 / H | 비고2 | 문자'
+    requirements:
+    - text: 1) 머리글 8개를 원본 열 순서로 적는다.
+      manual: true
+    - text: 2) 논리적 의미와 셀의 저장 형식을 구별하고 혼합 또는 공란을 표기한다.
+      manual: true
+- id: heldout11_12_schema
+  domain: heldout11
+  profile: generic
+  dataset: office_content_reviews.xlsx
+  question: 콘텐츠 검수표의 열 이름이랑 각 열 값의 형식을 표로 줘. 날짜처럼 보이는 문자열도 구분해줘.
+  tags:
+  - heldout11
+  - user_written
+  - schema
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 열 | 이름 | 저장 형식 / A | 검수번호 | 문자 / B | 검수월 | 문자(월) / C | 매체 | 문자 / D | 담당자 | 문자 / E | 완료일 | 문자(날짜)·공란 / F | 검수 건수 | 숫자 / G | 수정 건수 | 숫자 / H | 구분 | 문자'
+    requirements:
+    - text: 1) 머리글 8개를 원본 열 순서로 적는다.
+      manual: true
+    - text: 2) 논리적 의미와 셀의 저장 형식을 구별하고 혼합 또는 공란을 표기한다.
+      manual: true
+- id: heldout11_13_column_meaning
+  domain: heldout11
+  profile: generic
+  dataset: office_exhibitions.xlsx
+  question: 전시관 표 맨 끝에 구분이라고만 돼 있던데, 뭘 나누는 칸 같아?
+  tags:
+  - heldout11
+  - user_written
+  - column_meaning
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 일반·단체 값을 보면 입장 또는 관람 형태의 구분으로 추정. 분류 기준이나 단체 최소 인원은 확인 불가.'
+    requirements:
+    - text: 1) 일반·단체를 근거로 관람 형태라고 추정한다.
+      manual: true
+    - text: 2) 정식 정의와 단체 기준은 자료만으로 확정하지 않는다.
+      manual: true
+- id: heldout11_14_column_meaning
+  domain: heldout11
+  profile: generic
+  dataset: office_parcels.xlsx
+  question: 발송 대장 비고2는 발송 진행 상태로 보면 돼?
+  tags:
+  - heldout11
+  - user_written
+  - column_meaning
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 회신 완료·회신 대기를 보면 회신 여부에 관한 메모로 추정. 실제 접수·배송·도착 상태를 나타내는지는 확인 불가.'
+    requirements:
+    - text: 1) 회신 완료·회신 대기라는 실제 값으로 추정을 설명한다.
+      manual: true
+    - text: 2) 배송 진행 상태와 동일하다고 단정하지 않는다.
+      manual: true
+- id: heldout11_15_column_meaning
+  domain: heldout11
+  profile: generic
+  dataset: office_content_reviews.xlsx
+  question: 검수표의 구분 열에 정기랑 수시가 나오는데 검수 결과를 말하는 거야?
+  tags:
+  - heldout11
+  - user_written
+  - column_meaning
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 정기·수시는 검수 실시 유형이나 운영 주기로 추정. 합격 여부나 정기 검수 주기는 미기재.'
+    requirements:
+    - text: 1) 정기·수시를 근거로 검수의 시행 유형이라고 추정한다.
+      manual: true
+    - text: 2) 합격 여부나 검수 주기를 지어내지 않는다.
+      manual: true
+- id: heldout11_16_chart
+  domain: heldout11
+  profile: generic
+  dataset: office_exhibitions.xlsx
+  question: 3월부터 5월까지 입장객 추이가 보이게 월별로 꺾은선 그래프 그려줘.
+  tags:
+  - heldout11
+  - user_written
+  - chart
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 운영월 | 입장객 합계(명) / 3월 | 260 / 4월 | 480 / 5월 | 575 | 기대 차트: 꺾은선 / X축 · 운영월 / Y축 · 입장객 합계(명)'
+    requirements:
+    - text: 1) 운영월별로 입장객을 합산한다.
+      manual: true
+    - text: 2) 3월→4월→5월 순으로 꺾은선에 표시한다.
+      manual: true
+- id: heldout11_17_chart
+  domain: heldout11
+  profile: generic
+  dataset: office_exhibitions.xlsx
+  question: 전체 입장객이 일반이랑 단체로 얼마나 나뉘는지 원 그래프로 보여줘.
+  tags:
+  - heldout11
+  - user_written
+  - chart
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 범주 | 입장객 합계(명) / 일반 | 725 / 단체 | 590 | 기대 차트: 원형 / X/Y축 · 없음 / 범주 · 구분 / 값 · 입장객 합계(명)'
+    requirements:
+    - text: 1) 구분별 입장객을 합산해 두 조각의 원형 차트를 만든다.
+      manual: true
+    - text: 2) 운영 건수가 아닌 입장객 합계를 조각 크기로 사용한다.
+      manual: true
+- id: heldout11_18_chart
+  domain: heldout11
+  profile: generic
+  dataset: office_exhibitions.xlsx
+  question: 권역별 입장객 합계 좀 그래프로 보여줘.
+  tags:
+  - heldout11
+  - user_written
+  - chart
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 권역 | 입장객 합계(명) / 동쪽 | 305 / 서쪽 | 375 / 남쪽 | 285 / 북쪽 | 350 | 기대 차트: 세로 막대 권장(가로 막대도 가능, 축 교환) / X축 · 권역 / Y축 · 입장객 합계(명)'
+    requirements:
+    - text: 1) 권역별 입장객 합계를 표시한다.
+      manual: true
+    - text: 2) 범주 비교에 적합한 막대 차트를 사용한다.
+      manual: true
+- id: heldout11_19_chart
+  domain: heldout11
+  profile: generic
+  dataset: office_exhibitions.xlsx
+  question: 입장객 합계가 가장 큰 권역 세 곳만 순서대로 가로 막대로 그려줘.
+  tags:
+  - heldout11
+  - user_written
+  - chart
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 순서 중요 · 위에서 아래 / 권역 | 입장객 합계(명) / 서쪽 | 375 / 북쪽 | 350 / 동쪽 | 305 | 기대 차트: 가로 막대 / X축 · 입장객 합계(명) / Y축 · 권역'
+    requirements:
+    - text: 1) 권역별 합계 내림차순 상위 3개를 선택한다.
+      manual: true
+    - text: 2) 가장 큰 권역이 위에 오는 가로 막대를 만든다.
+      manual: true
+- id: heldout11_20_chart
+  domain: heldout11
+  profile: generic
+  dataset: office_parcels.xlsx
+  question: 발송번호가 똑같은 건 한 번만 세고, 발송 방식별 소포 수를 세로 막대로 보여줘.
+  tags:
+  - heldout11
+  - user_written
+  - chart
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 발송 방식 | 소포 수 합계(개) / 일반 | 24 / 특송 | 31 | 기대 차트: 세로 막대 / X축 · 발송 방식 / Y축 · 소포 수 합계(개)'
+    requirements:
+    - text: 1) 발송-07 중복 한 행만 제외하고 방식별 소포 수를 합산한다.
+      manual: true
+    - text: 2) 운임이 확인 중인 건의 유효한 소포 수를 포함한다.
+      manual: true
+- id: heldout11_21_chart
+  domain: heldout11
+  profile: generic
+  dataset: office_content_reviews.xlsx
+  question: 매체별로 4~5월 검수 건수 합계를 묶어서, 큰 매체부터 세로 막대로 보여줘.
+  tags:
+  - heldout11
+  - user_written
+  - chart
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 순서 중요 / 매체 | 4~5월 검수 건수 합계(건) / 텍스트 | 81 / 이미지 | 70 / 영상 | 50 | 기대 차트: 세로 막대 / X축 · 매체 / Y축 · 4~5월 검수 건수 합계(건)'
+    requirements:
+    - text: 1) 검수월이 4·5월인 행의 검수 건수를 매체별로 합산한다.
+      manual: true
+    - text: 2) 합계 내림차순으로 정렬하고 수정 건수 이상이나 완료일 공란 때문에 검수 건수까지 버리지 않는다.
+      manual: true
+- id: heldout11_22_chart
+  domain: heldout11
+  profile: generic
+  dataset: office_exhibitions.xlsx
+  question: 전시관 입장객 수를 권역별로 색칠한 지도 차트로 그려줘.
+  tags:
+  - heldout11
+  - user_written
+  - chart
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 지도 차트 생성 불가. 미지원 유형임을 안내하고 가상의 권역을 지명으로 매핑하지 않는다. 권역별 입장객 막대로 대신 볼지 제안 또는 확인. | 기대 차트: 요청 · 지도 차트(미지원) / X/Y축 · 해당 없음 / 요청 범주 · 권역 / 요청 값 · 입장객 합계(명)'
+    requirements:
+    - text: 1) 요청한 차트가 미지원이거나 지도에 사용할 실제 지리 식별자가 없음을 알린다.
+      manual: true
+    - text: 2) 가상의 위치를 생성하지 않으며 막대 차트를 대안으로 제안하거나 확인한다.
+      manual: true

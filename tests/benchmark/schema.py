@@ -53,6 +53,10 @@ class BenchmarkCase:
     fixed_plan_retry: dict[str, Any] | None = None
     # Live-only case (skipped in deterministic unless fixed_plan present)
     live_only: bool = False
+    # 표를 여러 개 주는 문항: [{"file": 파일, "sheet": 시트(없으면 첫 시트)}]. 비어 있으면 dataset 하나.
+    inputs: list[dict[str, Any]] = field(default_factory=list)
+    # "analyze"(답 표) 또는 "transform"(결과 시트를 붙인 사본; 채점은 그 새 시트로)
+    operation: str = "analyze"
     raw: dict[str, Any] = field(default_factory=dict)
 
 
@@ -79,9 +83,13 @@ def _parse_expected(data: dict[str, Any] | None) -> ExpectedSpec:
 
 
 def load_case_dict(data: dict[str, Any]) -> BenchmarkCase:
+    inputs = [dict(item) for item in (data.get("inputs") or [])]
+    operation = str(data.get("operation") or "analyze")
+    if operation not in {"analyze", "transform"}:
+        raise ValueError(f"{data.get('id')}: operation must be analyze or transform")
     return BenchmarkCase(
         id=str(data["id"]),
-        dataset=str(data["dataset"]),
+        dataset=str(data.get("dataset") or (inputs[0]["file"] if inputs else data["dataset"])),
         question=str(data["question"]),
         domain=str(data.get("domain") or data.get("profile") or "generic"),
         profile=str(data.get("profile") or "generic"),
@@ -90,6 +98,8 @@ def load_case_dict(data: dict[str, Any]) -> BenchmarkCase:
         fixed_plan=data.get("fixed_plan"),
         fixed_plan_retry=data.get("fixed_plan_retry"),
         live_only=bool(data.get("live_only") or False),
+        inputs=inputs,
+        operation=operation,
         raw=data,
     )
 
@@ -108,7 +118,7 @@ def load_cases_from_file(path: Path) -> list[BenchmarkCase]:
     return [load_case_dict(item) for item in items]
 
 
-HELD_OUT_DOMAINS = frozenset({"heldout", "heldout2", "heldout3", "heldout4", "heldout5", "heldout7", "heldout8", "heldout9", "heldout10"})
+HELD_OUT_DOMAINS = frozenset({"heldout", "heldout2", "heldout3", "heldout4", "heldout5", "heldout7", "heldout8", "heldout9", "heldout10", "heldout11", "heldout12"})
 
 
 def iter_case_files(cases_dir: Path | None = None) -> list[Path]:

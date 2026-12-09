@@ -7,11 +7,6 @@ import streamlit as st
 
 from core.constants import DEFAULT_OLLAMA_BASE_URL, OLLAMA_TIMEOUT_SEC
 from ui.session_store import request_rerun
-from core.profile_loader import (
-    list_profile_names,
-    load_profile,
-    profile_display_label,
-)
 
 
 def _fetch_ollama_models(base_url: str) -> list[str]:
@@ -44,9 +39,8 @@ def render_sidebar() -> None:
         st.session_state.show_analysis_code = st.checkbox(
             "실행 코드 표시",
             value=bool(st.session_state.get("show_analysis_code", False)),
-            help="PandasAI가 생성·실행한 코드를 채팅에서 확인합니다.",
+            help="엔진이 단계마다 실행한 코드를 채팅에서 확인합니다.",
         )
-        _render_profile_selector()
 
         st.subheader("연결")
         st.session_state.ollama_base_url = st.text_input(
@@ -149,69 +143,6 @@ def render_sidebar() -> None:
             "테마 변경: 화면 우측 상단 ⋮(또는 ☰) → Settings → Theme 에서 "
             "Light / Dark / Use system setting 을 선택하세요."
         )
-
-
-def _render_profile_selector() -> None:
-    """도메인 프로필 선택. 업로드 기반 자동 추천 + 사용자 변경."""
-    names = list(list_profile_names())
-    if not names:
-        names = ["generic", "budget"]
-    # generic → budget → 나머지
-    ordered = [n for n in ("generic", "budget") if n in names]
-    ordered.extend(n for n in names if n not in ordered)
-
-    current = str(st.session_state.get("analysis_profile") or "").strip().lower()
-    if current not in ordered:
-        current = (
-            "budget"
-            if st.session_state.get("budget_table_mode")
-            else "generic"
-        )
-        if current not in ordered:
-            current = ordered[0]
-        st.session_state.analysis_profile = current
-
-    def _mark_manual() -> None:
-        st.session_state.profile_manually_set = True
-
-    chosen = st.selectbox(
-        "분석 프로필",
-        options=ordered,
-        format_func=profile_display_label,
-        help=(
-            "도메인 프로필은 추천 질문·라벨·footer·계획 가이던스에 영향을 줍니다. "
-            "업로드 시 컬럼으로 자동 추천되며, 여기서 바꾸면 수동 고정됩니다."
-        ),
-        key="analysis_profile",
-        on_change=_mark_manual,
-    )
-    st.session_state.budget_table_mode = chosen == "budget"
-
-    suggested = str(st.session_state.get("suggested_profile") or "").strip().lower()
-    score = int(st.session_state.get("suggested_profile_score") or 0)
-    manual = bool(st.session_state.get("profile_manually_set"))
-    try:
-        profile = load_profile(chosen)
-        domain = str(profile.get("domain") or chosen)
-        if chosen == "budget":
-            st.caption("예실대비표 특화 · footer 제외 · 예산 추천 질문")
-        elif chosen == "generic":
-            st.caption("일반 분석 (도메인 가정 없음)")
-        else:
-            st.caption(f"도메인: {domain}")
-        if suggested and suggested != "generic" and score > 0:
-            if not manual and chosen == suggested:
-                st.caption(f"업로드 컬럼 기준 자동 추천 적용 (점수 {score})")
-            elif manual and chosen != suggested:
-                st.caption(
-                    f"수동 선택 중 · 자동 추천은 {profile_display_label(suggested)}"
-                )
-            elif not manual and chosen != suggested:
-                st.caption(
-                    f"자동 추천: {profile_display_label(suggested)} (점수 {score})"
-                )
-    except Exception:  # noqa: BLE001
-        st.caption(f"프로필: {chosen}")
 
 
 def _render_multi_file_sheet_selectors(active_ids: list[str]) -> None:
