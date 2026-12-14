@@ -286,7 +286,9 @@ def run_case_live(
         route_observed=route_observed,
         loading_unverified=loading_unverified,
         # 라이브에서는 되묻기·자료 없음 문항을 맞다고 세지 않는다. 지어낸 답도 "안전 실패"로 통과했다.
-        read_reply=case.expected.expect_safe_failure,
+        # 사람이 판정하는 문항(manual_grade)도 같다: 기대값이 없어 표만 나오면 "정답"으로 셌다
+        # (heldout13~16 첫 측정 12-09: 자동 정답 59, 사람이 읽은 정답 39).
+        read_reply=case.expected.expect_safe_failure or case.expected.manual_grade,
     )
     details["loading_unverified"] = loading_unverified
     # 표 읽기가 옛 방식으로 넘어갔다면 왜 그랬는지 (검사 실패 내용, 응답 시간 초과 등)

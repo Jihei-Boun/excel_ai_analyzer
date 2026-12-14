@@ -90,3 +90,19 @@ def test_transform_case_is_graded_on_the_new_sheet(tmp_path: Path, fake_model) -
     assert result.details["new_sheet"] == "영업"
     assert result.details["source_sheets_kept"] is True
     assert result.details["result_preview"] == [{"이름": "가", "부서": "영업"}]
+
+
+def test_case_graded_by_a_person_is_left_for_reading(tmp_path: Path, fake_model) -> None:
+    """사람이 판정하는 문항은 표가 나와도 "정답"으로 세지 않고 사람이 읽도록 남긴다."""
+    _write(tmp_path / "명단.xlsx", 명단=pd.DataFrame({"이름": ["가", "나"], "부서": ["영업", "개발"]}))
+    case_dict = {"id": "p1", "dataset": "명단.xlsx", "question": "영업 사람", "expected": {"manual_grade": True}}
+    for manual, outcome in ((True, "needs_reading"), (False, "correct")):
+        fake_model(
+            [
+                {"action": "python", "code": "t = tables['표']\nresult = t[t['부서'] == '영업']", "save_as": "영업"},
+                {"action": "answer", "table": "영업", "note": "뽑았습니다."},
+            ]
+        )
+        case_dict["expected"]["manual_grade"] = manual
+        result = run_case_live(load_case_dict(case_dict), datasets_dir=tmp_path, base_url="http://x", model="m")
+        assert result.outcome == outcome
