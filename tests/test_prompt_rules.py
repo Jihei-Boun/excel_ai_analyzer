@@ -33,7 +33,8 @@ GUARDED_PROMPTS = {
     "table_structure": (table_structure.SYSTEM_PROMPT, 1800),
 }
 
-_HANGUL = re.compile(r"[가-힣][가-힣0-9]+")
+# 밑줄로 이은 이름(앱이 모델에게 주는 표 이름 "원본_셀" 등)은 영어 이름처럼 한 단어로 본다.
+_HANGUL = re.compile(r"[가-힣][가-힣0-9]*(?:_[가-힣0-9]+)+|[가-힣][가-힣0-9]+")
 _CODE_LIKE = re.compile(r"[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+|[A-Za-z]+[0-9]+[A-Za-z0-9]*")
 
 
@@ -75,6 +76,11 @@ def test_word_check_catches_a_leak(benchmark_words: set[str]) -> None:
     """검사가 실제로 잡는지: 시험 데이터의 업무 용어와 열 이름을 넣은 지시문은 걸려야 한다."""
     leaky = "When the user asks about 집행률, sum order_amount per row."
     assert {"집행률", "order_amount"} <= _words(leaky) & benchmark_words
+
+
+def test_joined_name_is_one_word() -> None:
+    """밑줄로 이은 한글 이름은 쪼개지 않는다: "원본_셀"은 "원본"이라는 단어를 쓴 것이 아니다."""
+    assert _words("use 원본_셀 and 집행률") == {"원본_셀", "집행률"}
 
 
 def test_plain_english_is_not_flagged(benchmark_words: set[str]) -> None:

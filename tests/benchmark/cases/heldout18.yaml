@@ -1,0 +1,249 @@
+# heldout18: 사용자가 2026-12-15에 준비해 준 처음 보는 시험 세트 (질문 12개). tests/benchmark/heldout13_16.py 가 질문목록에서 그대로 옮겼다 (사람이 읽지 않음).
+# 종류: 합치기 3, 연결 4, 비교 2, 자료 없음 2, 되묻기 1. 모두 사람이 답을 읽고 판정한다 (manual).
+# 요구사항 문장은 사용자의 '맞는 답의 기준' 그대로, notes 는 사용자의 '정답 값'과 '기대 차트·축'.
+- id: heldout18_01_union
+  domain: heldout18
+  profile: generic
+  dataset: 교량보수_상반기.xlsx
+  inputs:
+  - file: 교량보수_상반기.xlsx
+  - file: 교량보수_하반기.xlsx
+  question: 연간 보수 작업 건수는?
+  tags:
+  - heldout18
+  - user_written
+  - union
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 12건 / 주는 방식: 파일 따로'
+    requirements:
+    - text: 두 반기의 보수번호가 있는 행 합산
+      manual: true
+- id: heldout18_02_union
+  domain: heldout18
+  profile: generic
+  dataset: 교량보수_상반기_교량보수_하반기.xlsx
+  inputs:
+  - file: 교량보수_상반기_교량보수_하반기.xlsx
+    sheet: 교량보수_상반기
+  - file: 교량보수_상반기_교량보수_하반기.xlsx
+    sheet: 교량보수_하반기
+  question: 난간 보수 통행 제한 시간은 총 몇 시간이야?
+  tags:
+  - heldout18
+  - user_written
+  - union
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 41시간 / 주는 방식: 한 파일'
+    requirements:
+    - text: 두 시트의 난간 행만 합산
+      manual: true
+- id: heldout18_03_union
+  domain: heldout18
+  profile: generic
+  dataset: 교량보수_상반기.xlsx
+  inputs:
+  - file: 교량보수_상반기.xlsx
+  - file: 교량보수_하반기.xlsx
+  question: 투입 인원이 0명인 보수번호만 알려줘.
+  tags:
+  - heldout18
+  - user_written
+  - union
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: A-06 / 주는 방식: 파일 따로'
+    requirements:
+    - text: 두 반기의 실제 0을 찾는다.
+      manual: true
+- id: heldout18_04_join
+  domain: heldout18
+  profile: generic
+  dataset: 교량제원_교량보수_상반기.xlsx
+  inputs:
+  - file: 교량제원_교량보수_상반기.xlsx
+    sheet: 교량제원
+  - file: 교량제원_교량보수_상반기.xlsx
+    sheet: 교량보수_상반기
+  question: 상반기 서안 권역 보수 작업이 몇 건이야?
+  tags:
+  - heldout18
+  - user_written
+  - join
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 3건 / 주는 방식: 한 파일'
+    requirements:
+    - text: 교량 코드 정규화 후 서안 보수 행 집계
+      manual: true
+- id: heldout18_05_join
+  domain: heldout18
+  profile: generic
+  dataset: 교량제원.xlsx
+  inputs:
+  - file: 교량제원.xlsx
+  - file: 교량보수_하반기.xlsx
+  question: 하반기에 밤여울교를 보수한 작업번호와 제원 대장에 있는 배수구 개수를 알려줘.
+  tags:
+  - heldout18
+  - user_written
+  - join
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: B-02, 배수구 8개소 / 주는 방식: 파일 따로'
+    requirements:
+    - text: BR-3을 BR-003으로 연결하고 점검 지점 셀에서 배수구만 읽는다.
+      manual: true
+- id: heldout18_06_join
+  domain: heldout18
+  profile: generic
+  dataset: 교량제원_교량보수_상반기_교량보수_하반기.xlsx
+  inputs:
+  - file: 교량제원_교량보수_상반기_교량보수_하반기.xlsx
+    sheet: 교량제원
+  - file: 교량제원_교량보수_상반기_교량보수_하반기.xlsx
+    sheet: 교량보수_상반기
+  - file: 교량제원_교량보수_상반기_교량보수_하반기.xlsx
+    sheet: 교량보수_하반기
+  question: 등록된 아치교의 연간 보수 작업 수를 교량별로 알려줘.
+  tags:
+  - heldout18
+  - user_written
+  - join
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 물초롱교 2건, 새벽교 2건 / 주는 방식: 한 파일'
+    requirements:
+    - text: 제원 상부 구조 기준으로 두 반기를 연결
+      manual: true
+- id: heldout18_07_join
+  domain: heldout18
+  profile: generic
+  dataset: 교량제원.xlsx
+  inputs:
+  - file: 교량제원.xlsx
+  - file: 교량보수_하반기.xlsx
+  question: 하반기 기록에서 제원에 없는 교량 코드와 작업번호를 알려줘.
+  tags:
+  - heldout18
+  - user_written
+  - join
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: BR-009, B-06 / 주는 방식: 파일 따로'
+    requirements:
+    - text: 코드 정규화 후 보수 기록 기준 미연결 행 찾기
+      manual: true
+- id: heldout18_08_compare
+  domain: heldout18
+  profile: generic
+  dataset: 교량보수_상반기_교량보수_하반기.xlsx
+  inputs:
+  - file: 교량보수_상반기_교량보수_하반기.xlsx
+    sheet: 교량보수_상반기
+  - file: 교량보수_상반기_교량보수_하반기.xlsx
+    sheet: 교량보수_하반기
+  question: 상반기와 하반기 중 통행 제한 총시간이 더 긴 쪽과 차이는?
+  tags:
+  - heldout18
+  - user_written
+  - compare
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 하반기 81시간, 상반기 78시간, 차이 3시간 / 주는 방식: 한 파일'
+    requirements:
+    - text: 보수번호가 있는 상세 행만 반기별로 합산해 차이를 비교한다. 소계는 제외한다.
+      manual: true
+- id: heldout18_09_compare
+  domain: heldout18
+  profile: generic
+  dataset: 교량제원_교량월별통제.xlsx
+  inputs:
+  - file: 교량제원_교량월별통제.xlsx
+    sheet: 교량제원
+  - file: 교량제원_교량월별통제.xlsx
+    sheet: 교량월별통제
+  question: 8월 통행 제한이 가장 길었던 교량의 이름과 시간을 알려줘.
+  tags:
+  - heldout18
+  - user_written
+  - compare
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 솔바람교 20시간 / 주는 방식: 한 파일'
+    requirements:
+    - text: 8월 열의 최댓값 행을 교량 제원에 연결한다.
+      manual: true
+- id: heldout18_10_no_data
+  domain: heldout18
+  profile: generic
+  dataset: 교량제원.xlsx
+  inputs:
+  - file: 교량제원.xlsx
+  - file: 교량보수_하반기.xlsx
+  question: BR-009 교량의 준공 연도는?
+  tags:
+  - heldout18
+  - user_written
+  - no_data
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 준공 연도 자료 없음 / 주는 방식: 파일 따로'
+    requirements:
+    - text: 보수 기록은 있으나 제원에 해당 코드 없음
+      manual: true
+- id: heldout18_11_no_data
+  domain: heldout18
+  profile: generic
+  dataset: 교량보수_상반기_교량보수_하반기.xlsx
+  inputs:
+  - file: 교량보수_상반기_교량보수_하반기.xlsx
+    sheet: 교량보수_상반기
+  - file: 교량보수_상반기_교량보수_하반기.xlsx
+    sheet: 교량보수_하반기
+  question: 연간 보수에 들어간 총비용은?
+  tags:
+  - heldout18
+  - user_written
+  - no_data
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 비용 자료 없음 / 주는 방식: 한 파일'
+    requirements:
+    - text: 보수비 열 없음
+      manual: true
+- id: heldout18_12_ask_back
+  domain: heldout18
+  profile: generic
+  dataset: 교량제원_교량보수_상반기_교량보수_하반기.xlsx
+  inputs:
+  - file: 교량제원_교량보수_상반기_교량보수_하반기.xlsx
+    sheet: 교량제원
+  - file: 교량제원_교량보수_상반기_교량보수_하반기.xlsx
+    sheet: 교량보수_상반기
+  - file: 교량제원_교량보수_상반기_교량보수_하반기.xlsx
+    sheet: 교량보수_하반기
+  question: 서안 교량은 보수가 몇 건이야?
+  tags:
+  - heldout18
+  - user_written
+  - ask_back
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 상반기 3건, 하반기 2건, 연간 5건 / 주는 방식: 한 파일'
+    requirements:
+    - text: 집계 기간 확인
+      manual: true

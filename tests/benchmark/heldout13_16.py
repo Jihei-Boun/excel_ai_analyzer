@@ -4,6 +4,8 @@
   the tables are uploaded as separate files ('파일 따로') or as sheets of one file ('한 파일').
 - heldout14: transform requests on a copy of the file (12 questions).
 - heldout15, heldout16: one-table analysis (19 questions each).
+- heldout17 (one table, 20), heldout18 (several files or sheets, 12, with '주는 방식') and
+  heldout19 (transform, 8): the next unseen sets, saved 2026-12-15 in the same format.
 
 Each set is one workbook in tests/benchmark/sources/ with the sheets 작성방법, 질문목록 and 표_….
 The cases in cases/heldout13.yaml ... heldout16.yaml are written from 질문목록 by this module
@@ -29,7 +31,10 @@ import yaml
 from tests.benchmark import CASES_DIR, DATASETS_DIR
 
 SOURCES = Path(__file__).resolve().parent / "sources"
-SETS = (13, 14, 15, 16)
+SETS = (13, 14, 15, 16, 17, 18, 19)
+TRANSFORM_SETS = (14, 19)
+# 사용자가 세트를 준비해 준 날
+WRITTEN = {13: "2026-12-07", 14: "2026-12-07", 15: "2026-12-07", 16: "2026-12-07", 17: "2026-12-15", 18: "2026-12-15", 19: "2026-12-15"}
 TABLE_PREFIX = "표_"
 
 # '종류' 칸의 값 -> case id와 태그에 쓰는 이름
@@ -130,7 +135,7 @@ def _case(n: int, q: dict[str, Any]) -> dict[str, Any]:
     }
     if len(files) > 1:
         case["inputs"] = files
-    if n == 14:
+    if n in TRANSFORM_SETS:
         case["operation"] = "transform"
     notes = f"정답 값: {q['정답 값']}"
     if q.get("기대 차트·축"):
@@ -159,7 +164,7 @@ def write_cases() -> None:
         cases = [_case(n, q) for q in qs]
         kinds = Counter(q["종류"] for q in qs)
         head = (
-            f"# heldout{n}: 사용자가 2026-12-07에 준비해 준 처음 보는 시험 세트 (질문 {len(cases)}개). "
+            f"# heldout{n}: 사용자가 {WRITTEN[n]}에 준비해 준 처음 보는 시험 세트 (질문 {len(cases)}개). "
             "tests/benchmark/heldout13_16.py 가 질문목록에서 그대로 옮겼다 (사람이 읽지 않음).\n"
             f"# 종류: {', '.join(f'{k} {v}' for k, v in kinds.items())}. 모두 사람이 답을 읽고 판정한다 (manual).\n"
             "# 요구사항 문장은 사용자의 '맞는 답의 기준' 그대로, notes 는 사용자의 '정답 값'과 '기대 차트·축'.\n"
