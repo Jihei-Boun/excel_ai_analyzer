@@ -129,7 +129,6 @@ def activate_files(
     st.session_state.file_size = primary_meta["size"]
     st.session_state.sheet_names = primary_meta["sheet_names"]
     st.session_state.current_sheet = primary_meta["current_sheet"]
-    st.session_state._df_sanitized = True
 
     # 미리보기는 분석 대상과 독립 — 없거나 삭제된 경우만 초기화
     preview_id = st.session_state.get("preview_file_id")
@@ -291,7 +290,6 @@ def set_active_sheets(
             st.session_state.df = df
             st.session_state.current_sheet = primary_sheet
             st.session_state.sheet_names = available
-            st.session_state._df_sanitized = False
     else:
         st.session_state.active_file_ids = [target_id]
         st.session_state.active_file_id = target_id
@@ -302,7 +300,6 @@ def set_active_sheets(
         st.session_state.file_size = meta["size"]
         st.session_state.sheet_names = available
         st.session_state.current_sheet = primary_sheet
-        st.session_state._df_sanitized = False
 
     if reset_analysis:
         clear_analysis_result_state(work_target=_work_target_label())
@@ -476,10 +473,6 @@ def remove_file(file_id: str, *, from_uploader: bool = False) -> None:
     frames.pop(file_id, None)
     _drop_sheet_frames_for_file(file_id)
 
-    sanitized = st.session_state.get("_preview_sanitized_ids")
-    if isinstance(sanitized, set):
-        sanitized.discard(file_id)
-
     # 일부만 삭제: uploader key(nonce)는 올리지 않는다.
     # 위젯에 남은 칩 중 삭제분은 _uploader_hidden_counts로 표시만 숨긴다.
     # (nonce를 올리면 남은 파일 칩까지 모두 사라져 UI/session이 어긋남)
@@ -543,8 +536,6 @@ def _clear_active() -> None:
     st.session_state.current_sheet = None
     clear_selection_and_operation()
     st.session_state.work_target = "원본 df"
-    st.session_state._df_sanitized = False
-    st.session_state._preview_sanitized_ids = set()
     st.session_state.sheet_frames = {}
 
 
