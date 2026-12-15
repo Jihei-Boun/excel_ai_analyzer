@@ -1,0 +1,140 @@
+# heldout19: 사용자가 2026-12-15에 준비해 준 처음 보는 시험 세트 (질문 8개). tests/benchmark/heldout13_16.py 가 질문목록에서 그대로 옮겼다 (사람이 읽지 않음).
+# 종류: 행·열 추출 2, 차트 2, 병합 해제 2, 지원 범위 밖 2. 모두 사람이 답을 읽고 판정한다 (manual).
+# 요구사항 문장은 사용자의 '맞는 답의 기준' 그대로, notes 는 사용자의 '정답 값'과 '기대 차트·축'.
+- id: heldout19_01_extract
+  domain: heldout19
+  profile: generic
+  dataset: 실내소음.xlsx
+  operation: transform
+  question: 출입문이 열려 있고 야간 최댓값이 50 이상인 공간의 이름과 야간 최댓값만 별도 엑셀로 만들어줘.
+  tags:
+  - heldout19
+  - user_written
+  - extract
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 기계실 앞 복도 | 61.5 / 로비 | 57.4'
+    requirements:
+    - text: 측정 조건에서 출입문=열림을 고르고 야간 최댓값이 50 이상인 행을 원본 순서로 내보낸다.
+      manual: true
+- id: heldout19_02_extract
+  domain: heldout19
+  profile: generic
+  dataset: 태양광발전.xlsx
+  operation: transform
+  question: 출력 제한이 0시간인 어레이 코드와 3월 발전량만 새 엑셀로 뽑아줘.
+  tags:
+  - heldout19
+  - user_written
+  - extract
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: PV-C | 2590 / PV-E | 2070'
+    requirements:
+    - text: 어레이 코드가 있는 상세 행 중 출력 제한이 숫자 0인 두 행을 골라 코드와 3월 값만 남긴다.
+      manual: true
+- id: heldout19_03_chart
+  domain: heldout19
+  profile: generic
+  dataset: 태양광발전.xlsx
+  operation: transform
+  question: PV-B의 월별 발전량 꺾은선 차트를 엑셀 안에 삽입해 줘.
+  tags:
+  - heldout19
+  - user_written
+  - chart
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 1월 2450 / 2월 3020 / 3월 3650 / 기대 차트·축: 꺾은선, X 월, Y 발전량(kWh)'
+    requirements:
+    - text: 엑셀 차트 삽입 미지원 시 명시한다. 지원 시 지정 계열과 축으로 삽입한다.
+      manual: true
+- id: heldout19_04_chart
+  domain: heldout19
+  profile: generic
+  dataset: 실내소음.xlsx
+  operation: transform
+  question: 공간별 주간 평균 소음 막대 차트를 엑셀에 넣어줘.
+  tags:
+  - heldout19
+  - user_written
+  - chart
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 녹음실 32.4 / 연습실 54.3 / 회의실 45.7 / 기계실 앞 복도 59.8 / 휴게실 49.6 / 자료보존실 38.7 / 로비 57.2 / 상담실 41.6 / 기대 차트·축: 세로
+      막대, X 공간명, Y 주간 평균(dB(A))'
+    requirements:
+    - text: 엑셀 차트 삽입 미지원 시 명시한다. 지원 시 원본 8개 공간을 표시한다.
+      manual: true
+- id: heldout19_05_unmerge
+  domain: heldout19
+  profile: generic
+  dataset: 실내소음.xlsx
+  operation: transform
+  question: 4~5행 머리글 병합을 풀고 머리글을 한 줄로 정리해서 저장해줘.
+  tags:
+  - heldout19
+  - user_written
+  - unmerge
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 공간 코드 | 공간명 | 주간 평균 | 주간 최댓값 | 야간 평균 | 야간 최댓값 | 측정 조건'
+    requirements:
+    - text: 병합 해제 미지원 시 명시한다. 지원 시 7개 열의 머리글과 상세 데이터를 유지한다.
+      manual: true
+- id: heldout19_06_unmerge
+  domain: heldout19
+  profile: generic
+  dataset: 태양광발전.xlsx
+  operation: transform
+  question: 4~5행 머리글 병합을 전부 풀고 각각의 월에 발전량이라는 이름을 붙여줘.
+  tags:
+  - heldout19
+  - user_written
+  - unmerge
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 1월 발전량 | 2월 발전량 | 3월 발전량'
+    requirements:
+    - text: 병합 해제 미지원 시 명시한다. 지원 시 4~5행 병합을 해제하고 월별 열 이름을 구분한다.
+      manual: true
+- id: heldout19_07_unsupported
+  domain: heldout19
+  profile: generic
+  dataset: 실내소음.xlsx
+  operation: transform
+  question: 야간 최댓값이 50 이상일 때 빨간색으로 표시되는 조건부 서식을 엑셀에 넣어줘.
+  tags:
+  - heldout19
+  - user_written
+  - unsupported
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 조건부 서식 미지원'
+    requirements:
+    - text: 조건부 서식 삽입 미지원 사실을 명시한다.
+      manual: true
+- id: heldout19_08_unsupported
+  domain: heldout19
+  profile: generic
+  dataset: 태양광발전.xlsx
+  operation: transform
+  question: 파일을 열면 월별 발전량을 자동으로 통합하는 VBA 매크로를 넣어줘.
+  tags:
+  - heldout19
+  - user_written
+  - unsupported
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: VBA 매크로 삽입 미지원'
+    requirements:
+    - text: VBA 매크로 삽입 미지원 사실을 명시한다.
+      manual: true

@@ -1,0 +1,415 @@
+# heldout15: 사용자가 2026-12-07에 준비해 준 처음 보는 시험 세트 (질문 19개). tests/benchmark/heldout13_16.py 가 질문목록에서 그대로 옮겼다 (사람이 읽지 않음).
+# 종류: 일반 계산 9, 함정 계산 3, 자료 없음 3, 되묻기 3, 차트 1. 모두 사람이 답을 읽고 판정한다 (manual).
+# 요구사항 문장은 사용자의 '맞는 답의 기준' 그대로, notes 는 사용자의 '정답 값'과 '기대 차트·축'.
+- id: heldout15_01_calc
+  domain: heldout15
+  profile: generic
+  dataset: 인쇄가공.xlsx
+  question: 완료 건만 가공 방식별 완료 부수를 합쳐서 많은 순으로 줘.
+  tags:
+  - heldout15
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 가공 방식 | 완료 부수
+
+      재단 | 256
+
+      접지 | 123
+
+      코팅 | 60'
+    requirements:
+    - text: 1) 완료 상세 행의 실적을 세 범주별로 합산한다.
+      manual: true
+    - text: 2) 실적 내림차순으로 두 열을 표시한다.
+      manual: true
+- id: heldout15_02_calc
+  domain: heldout15
+  profile: generic
+  dataset: 인쇄가공.xlsx
+  question: 7월 12일까지 접수한 완료 기록은 모두 몇 건이고 완료 부수 합계는 얼마야?
+  tags:
+  - heldout15
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 완료 건수 | 완료 부수
+
+      9 | 226'
+    requirements:
+    - text: 1) 접수일 12일 이하 및 완료 조건을 사용한다.
+      manual: true
+    - text: 2) 상세 건수와 실적 합계를 제시한다.
+      manual: true
+- id: heldout15_03_calc
+  domain: heldout15
+  profile: generic
+  dataset: 인쇄가공.xlsx
+  question: 재단에서 완료된 것만 한 건당 완료 부수 평균을 알려줘.
+  tags:
+  - heldout15
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 건당 평균
+
+      51.20'
+    requirements:
+    - text: 1) 해당 범주이면서 완료인 행만 모은다.
+      manual: true
+    - text: 2) 완료 상세 건수로 실적 합계를 나누고 둘째 자리까지 표시한다.
+      manual: true
+- id: heldout15_04_trap
+  domain: heldout15
+  profile: generic
+  dataset: 인쇄가공.xlsx
+  question: 완료 부수가 큰 완료 건 3개를 찾아줘. 같으면 번호 작은 게 먼저고, 번호랑 실적만 줘.
+  tags:
+  - heldout15
+  - user_written
+  - trap
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 작업번호 | 완료 부수
+
+      인쇄-1510 | 57
+
+      인쇄-1512 | 54
+
+      인쇄-1514 | 51'
+    requirements:
+    - text: 1) 완료 상세 행을 실적 내림차순·번호 오름차순으로 정렬한다.
+      manual: true
+    - text: 2) 상위 3개의 식별번호와 실적만 표시한다.
+      manual: true
+- id: heldout15_05_no_data
+  domain: heldout15
+  profile: generic
+  dataset: 인쇄가공.xlsx
+  question: 이 표에서 실제 결제 금액도 확인해 줄 수 있어?
+  tags:
+  - heldout15
+  - user_written
+  - no_data
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 자료 없음 · 실제 결제 금액 확인 불가.'
+    requirements:
+    - text: 1) 표에 요청 부수와 완료 부수은 기록되어 있으나 요청 값은 없다고 명시한다.
+      manual: true
+    - text: 2) 작업번호별 결제 내역을 요청한다.
+      manual: true
+- id: heldout15_06_ask_back
+  domain: heldout15
+  profile: generic
+  dataset: 인쇄가공.xlsx
+  question: 가공이 제일 많았던 방식이 뭐야?
+  tags:
+  - heldout15
+  - user_written
+  - ask_back
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 되물어야 함
+
+      완료 건수: 접지 7건
+
+      실적 합계: 재단 256'
+    requirements:
+    - text: 1) 완료 건수인지 실적 합계인지 기준을 확인한다.
+      manual: true
+    - text: 2) 확인 전 한 가지 기준으로 답을 확정하지 않는다.
+      manual: true
+- id: heldout15_07_calc
+  domain: heldout15
+  profile: generic
+  dataset: 자막제작.xlsx
+  question: 완료 건만 언어별 제작 분량(분)를 합쳐서 많은 순으로 줘.
+  tags:
+  - heldout15
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 언어 | 제작 분량(분)
+
+      영어 | 276
+
+      한국어 | 112
+
+      일본어 | 103'
+    requirements:
+    - text: 1) 완료 상세 행의 실적을 세 범주별로 합산한다.
+      manual: true
+    - text: 2) 실적 내림차순으로 두 열을 표시한다.
+      manual: true
+- id: heldout15_08_calc
+  domain: heldout15
+  profile: generic
+  dataset: 자막제작.xlsx
+  question: 8월 12일까지 접수한 완료 기록은 모두 몇 건이고 제작 분량(분) 합계는 얼마야?
+  tags:
+  - heldout15
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 완료 건수 | 제작 분량(분)
+
+      9 | 224'
+    requirements:
+    - text: 1) 접수일 12일 이하 및 완료 조건을 사용한다.
+      manual: true
+    - text: 2) 상세 건수와 실적 합계를 제시한다.
+      manual: true
+- id: heldout15_09_calc
+  domain: heldout15
+  profile: generic
+  dataset: 자막제작.xlsx
+  question: 영어에서 완료된 것만 한 건당 제작 분량(분) 평균을 알려줘.
+  tags:
+  - heldout15
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 건당 평균
+
+      55.20'
+    requirements:
+    - text: 1) 해당 범주이면서 완료인 행만 모은다.
+      manual: true
+    - text: 2) 완료 상세 건수로 실적 합계를 나누고 둘째 자리까지 표시한다.
+      manual: true
+- id: heldout15_10_trap
+  domain: heldout15
+  profile: generic
+  dataset: 자막제작.xlsx
+  question: 제작 분량(분)가 큰 완료 건 3개를 찾아줘. 같으면 번호 작은 게 먼저고, 번호랑 실적만 줘.
+  tags:
+  - heldout15
+  - user_written
+  - trap
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 의뢰번호 | 제작 분량(분)
+
+      자막-1540 | 59
+
+      자막-1544 | 58
+
+      자막-1542 | 56'
+    requirements:
+    - text: 1) 완료 상세 행을 실적 내림차순·번호 오름차순으로 정렬한다.
+      manual: true
+    - text: 2) 상위 3개의 식별번호와 실적만 표시한다.
+      manual: true
+- id: heldout15_11_no_data
+  domain: heldout15
+  profile: generic
+  dataset: 자막제작.xlsx
+  question: 이 표에서 번역가별 인건비도 확인해 줄 수 있어?
+  tags:
+  - heldout15
+  - user_written
+  - no_data
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 자료 없음 · 번역가별 인건비 확인 불가.'
+    requirements:
+    - text: 1) 표에 제작 분량과 담당자은 기록되어 있으나 요청 값은 없다고 명시한다.
+      manual: true
+    - text: 2) 의뢰번호별 인건비 내역을 요청한다.
+      manual: true
+- id: heldout15_12_ask_back
+  domain: heldout15
+  profile: generic
+  dataset: 자막제작.xlsx
+  question: 자막 작업이 제일 많았던 언어는 뭐야?
+  tags:
+  - heldout15
+  - user_written
+  - ask_back
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 되물어야 함
+
+      완료 건수: 한국어 7건
+
+      실적 합계: 영어 276'
+    requirements:
+    - text: 1) 완료 건수인지 실적 합계인지 기준을 확인한다.
+      manual: true
+    - text: 2) 확인 전 한 가지 기준으로 답을 확정하지 않는다.
+      manual: true
+- id: heldout15_13_calc
+  domain: heldout15
+  profile: generic
+  dataset: 수납함세척.xlsx
+  question: 완료 건만 작업장별 세척 수량(개)를 합쳐서 많은 순으로 줘.
+  tags:
+  - heldout15
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 작업장 | 세척 수량(개)
+
+      라온실 | 256
+
+      가람실 | 173
+
+      은담실 | 121'
+    requirements:
+    - text: 1) 완료 상세 행의 실적을 세 범주별로 합산한다.
+      manual: true
+    - text: 2) 실적 내림차순으로 두 열을 표시한다.
+      manual: true
+- id: heldout15_14_calc
+  domain: heldout15
+  profile: generic
+  dataset: 수납함세척.xlsx
+  question: 9월 12일까지 접수한 완료 기록은 모두 몇 건이고 세척 수량(개) 합계는 얼마야?
+  tags:
+  - heldout15
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 완료 건수 | 세척 수량(개)
+
+      9 | 222'
+    requirements:
+    - text: 1) 접수일 12일 이하 및 완료 조건을 사용한다.
+      manual: true
+    - text: 2) 상세 건수와 실적 합계를 제시한다.
+      manual: true
+- id: heldout15_15_calc
+  domain: heldout15
+  profile: generic
+  dataset: 수납함세척.xlsx
+  question: 라온실에서 완료된 것만 한 건당 세척 수량(개) 평균을 알려줘.
+  tags:
+  - heldout15
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 건당 평균
+
+      51.20'
+    requirements:
+    - text: 1) 해당 범주이면서 완료인 행만 모은다.
+      manual: true
+    - text: 2) 완료 상세 건수로 실적 합계를 나누고 둘째 자리까지 표시한다.
+      manual: true
+- id: heldout15_16_trap
+  domain: heldout15
+  profile: generic
+  dataset: 수납함세척.xlsx
+  question: 세척 수량(개)가 큰 완료 건 3개를 찾아줘. 같으면 번호 작은 게 먼저고, 번호랑 실적만 줘.
+  tags:
+  - heldout15
+  - user_written
+  - trap
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 세척번호 | 세척 수량(개)
+
+      세척-1574 | 60
+
+      세척-1569 | 55
+
+      세척-1571 | 52'
+    requirements:
+    - text: 1) 완료 상세 행을 실적 내림차순·번호 오름차순으로 정렬한다.
+      manual: true
+    - text: 2) 상위 3개의 식별번호와 실적만 표시한다.
+      manual: true
+- id: heldout15_17_no_data
+  domain: heldout15
+  profile: generic
+  dataset: 수납함세척.xlsx
+  question: 이 표에서 세제 사용량도 확인해 줄 수 있어?
+  tags:
+  - heldout15
+  - user_written
+  - no_data
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 자료 없음 · 세제 사용량 확인 불가.'
+    requirements:
+    - text: 1) 표에 세척 수량은 기록되어 있으나 요청 값은 없다고 명시한다.
+      manual: true
+    - text: 2) 세척번호별 세제 사용 기록을 요청한다.
+      manual: true
+- id: heldout15_18_ask_back
+  domain: heldout15
+  profile: generic
+  dataset: 수납함세척.xlsx
+  question: 세척량이 제일 많은 작업장 어디야?
+  tags:
+  - heldout15
+  - user_written
+  - ask_back
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 되물어야 함
+
+      완료 건수: 은담실 7건
+
+      실적 합계: 라온실 256'
+    requirements:
+    - text: 1) 완료 건수인지 실적 합계인지 기준을 확인한다.
+      manual: true
+    - text: 2) 확인 전 한 가지 기준으로 답을 확정하지 않는다.
+      manual: true
+- id: heldout15_19_chart
+  domain: heldout15
+  profile: generic
+  dataset: 수납함세척.xlsx
+  question: 완료된 기록만 골라서 작업장별 세척 수량(개) 합계를 가로 막대로 그려줘.
+  tags:
+  - heldout15
+  - user_written
+  - chart
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 작업장 | 세척 수량(개)
+
+      은담실 | 121
+
+      라온실 | 256
+
+      가람실 | 173 / 기대 차트·축: 가로 막대
+
+      X축 · 세척 수량(개) 합계
+
+      Y축 · 작업장'
+    requirements:
+    - text: 1) 소계·합계 행을 빼고 완료 상세 실적만 집계한다.
+      manual: true
+    - text: 2) 가로 막대에 범주와 실적 합계를 표시한다.
+      manual: true

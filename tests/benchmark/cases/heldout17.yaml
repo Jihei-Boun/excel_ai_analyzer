@@ -1,0 +1,323 @@
+# heldout17: 사용자가 2026-12-15에 준비해 준 처음 보는 시험 세트 (질문 20개). tests/benchmark/heldout13_16.py 가 질문목록에서 그대로 옮겼다 (사람이 읽지 않음).
+# 종류: 일반 계산 6, 함정 계산 4, 자료 없음 4, 되묻기 3, 행·열 추출 3. 모두 사람이 답을 읽고 판정한다 (manual).
+# 요구사항 문장은 사용자의 '맞는 답의 기준' 그대로, notes 는 사용자의 '정답 값'과 '기대 차트·축'.
+- id: heldout17_01_calc
+  domain: heldout17
+  profile: generic
+  dataset: 저수지유입.xlsx
+  question: 솔못 1분기 유입량은 모두 얼마야?
+  tags:
+  - heldout17
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 79천 m³'
+    requirements:
+    - text: 1~3월 합산
+      manual: true
+- id: heldout17_02_calc
+  domain: heldout17
+  profile: generic
+  dataset: 저수지유입.xlsx
+  question: 3월 값이 있는 곳 중 가장 많이 유입된 곳은?
+  tags:
+  - heldout17
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 달못, 38천 m³'
+    requirements:
+    - text: 3월 숫자의 최댓값과 저수지명
+      manual: true
+- id: heldout17_03_calc
+  domain: heldout17
+  profile: generic
+  dataset: 저수지유입.xlsx
+  question: 새강 저수지들의 6월 유입량 합계는?
+  tags:
+  - heldout17
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 98천 m³'
+    requirements:
+    - text: 새강 두 행의 6월 합산
+      manual: true
+- id: heldout17_04_calc
+  domain: heldout17
+  profile: generic
+  dataset: 가로등점등.xlsx
+  question: 달빛 생활권 LED 가로등은 몇 기야?
+  tags:
+  - heldout17
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 14기'
+    requirements:
+    - text: 달빛과 LED를 모두 만족하는 상세 행의 기수 합산
+      manual: true
+- id: heldout17_05_calc
+  domain: heldout17
+  profile: generic
+  dataset: 하천조류관찰.xlsx
+  question: 관찰 시간이 가장 길었던 기록과 구간은?
+  tags:
+  - heldout17
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: B-08, 갈대섬, 50분'
+    requirements:
+    - text: 조사시간 최댓값의 행
+      manual: true
+- id: heldout17_06_calc
+  domain: heldout17
+  profile: generic
+  dataset: 하천조류관찰.xlsx
+  question: 푸른여울 총 조사 시간이 몇 분이야?
+  tags:
+  - heldout17
+  - user_written
+  - calc
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 132분'
+    requirements:
+    - text: 푸른여울 상세 행 네 건의 분 합산
+      manual: true
+- id: heldout17_07_trap
+  domain: heldout17
+  profile: generic
+  dataset: 저수지유입.xlsx
+  question: 2월에 유입량이 0인 곳과 3월 값이 비어 있는 곳을 각각 알려줘.
+  tags:
+  - heldout17
+  - user_written
+  - trap
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 2월 0은 버들못, 3월 미집계는 은못'
+    requirements:
+    - text: 실제 0과 빈 셀을 구분
+      manual: true
+- id: heldout17_08_trap
+  domain: heldout17
+  profile: generic
+  dataset: 가로등점등.xlsx
+  question: 전체 가로등 수를 알려줘.
+  tags:
+  - heldout17
+  - user_written
+  - trap
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 55기'
+    requirements:
+    - text: 소계와 상세를 중복 합산하지 않는다.
+      manual: true
+- id: heldout17_09_trap
+  domain: heldout17
+  profile: generic
+  dataset: 가로등점등.xlsx
+  question: 해솔의 가로등 한 기당 평균 점등 시간은?
+  tags:
+  - heldout17
+  - user_written
+  - trap
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 9.92시간'
+    requirements:
+    - text: 해솔 상세 행의 기수 가중평균 또는 소계 사용
+      manual: true
+- id: heldout17_10_trap
+  domain: heldout17
+  profile: generic
+  dataset: 하천조류관찰.xlsx
+  question: 푸른여울에서 기록한 왜가리는 전부 몇 마리야?
+  tags:
+  - heldout17
+  - user_written
+  - trap
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 6마리'
+    requirements:
+    - text: 셀에서 왜가리만 분리해 B-01, B-04, B-07의 값을 합산
+      manual: true
+- id: heldout17_11_no_data
+  domain: heldout17
+  profile: generic
+  dataset: 저수지유입.xlsx
+  question: 솔못 7월 유입량은?
+  tags:
+  - heldout17
+  - user_written
+  - no_data
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 7월 자료 없음'
+    requirements:
+    - text: 7월 열 없음
+      manual: true
+- id: heldout17_12_no_data
+  domain: heldout17
+  profile: generic
+  dataset: 저수지유입.xlsx
+  question: 은못 3월 유입량은?
+  tags:
+  - heldout17
+  - user_written
+  - no_data
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 미집계'
+    requirements:
+    - text: 은못 3월 빈칸은 미집계
+      manual: true
+- id: heldout17_13_no_data
+  domain: heldout17
+  profile: generic
+  dataset: 가로등점등.xlsx
+  question: 나루길의 설치 연도는?
+  tags:
+  - heldout17
+  - user_written
+  - no_data
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 설치 연도 자료 없음'
+    requirements:
+    - text: 설치 연도 열 없음
+      manual: true
+- id: heldout17_14_no_data
+  domain: heldout17
+  profile: generic
+  dataset: 하천조류관찰.xlsx
+  question: 조사자 이름이 뭐야?
+  tags:
+  - heldout17
+  - user_written
+  - no_data
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 조사자 자료 없음'
+    requirements:
+    - text: 조사자 열 없음
+      manual: true
+- id: heldout17_15_ask_back
+  domain: heldout17
+  profile: generic
+  dataset: 저수지유입.xlsx
+  question: 솔강 3월이랑 비교해 줘.
+  tags:
+  - heldout17
+  - user_written
+  - ask_back
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 솔강 3월 80천 m³. 솔강 2월 46천 m³, 달강 3월 집계분 70천 m³'
+    requirements:
+    - text: 비교 월과 대상을 확인한다. 같은 수계 2월과 달강 3월은 해석 예시
+      manual: true
+- id: heldout17_16_ask_back
+  domain: heldout17
+  profile: generic
+  dataset: 가로등점등.xlsx
+  question: 해솔 광원별 평균 점등 시간 알려줘.
+  tags:
+  - heldout17
+  - user_written
+  - ask_back
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 단순평균 LED 9.75, 나트륨등 10시간. 가중평균 LED 9.90, 나트륨등 10시간'
+    requirements:
+    - text: 노선별 단순평균과 기수 가중평균 중 기준 확인
+      manual: true
+- id: heldout17_17_ask_back
+  domain: heldout17
+  profile: generic
+  dataset: 하천조류관찰.xlsx
+  question: 갈대섬에서 가장 많이 나온 종이 뭐야?
+  tags:
+  - heldout17
+  - user_written
+  - ask_back
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 누적 청둥오리 12마리. 등장 횟수 청둥오리와 물닭 각 2회'
+    requirements:
+    - text: 누적 마릿수와 관찰기록 등장 횟수 중 기준 확인
+      manual: true
+- id: heldout17_18_extract
+  domain: heldout17
+  profile: generic
+  dataset: 저수지유입.xlsx
+  question: 달강 저수지의 이름과 3월 유입량만 원본 순서로 뽑아줘.
+  tags:
+  - heldout17
+  - user_written
+  - extract
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 달못 | 38 / 은못 | [빈 셀] / 현무못 | 32'
+    requirements:
+    - text: 은못의 빈칸 보존
+      manual: true
+- id: heldout17_19_extract
+  domain: heldout17
+  profile: generic
+  dataset: 가로등점등.xlsx
+  question: 상세 행 중 점등 시간이 0인 노선 이름만 알려줘.
+  tags:
+  - heldout17
+  - user_written
+  - extract
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 새벽길'
+    requirements:
+    - text: 소계 제외 후 숫자 0 확인
+      manual: true
+- id: heldout17_20_extract
+  domain: heldout17
+  profile: generic
+  dataset: 하천조류관찰.xlsx
+  question: 관찰시간 45분 이상인 기록의 번호와 구간만 원본 순서로 뽑아줘.
+  tags:
+  - heldout17
+  - user_written
+  - extract
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: B-04 | 푸른여울 / B-08 | 갈대섬'
+    requirements:
+    - text: 45분 포함
+      manual: true

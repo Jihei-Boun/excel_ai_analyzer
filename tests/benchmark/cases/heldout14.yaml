@@ -1,0 +1,289 @@
+# heldout14: 사용자가 2026-12-07에 준비해 준 처음 보는 시험 세트 (질문 12개). tests/benchmark/heldout13_16.py 가 질문목록에서 그대로 옮겼다 (사람이 읽지 않음).
+# 종류: 행·열 추출 6, 병합 해제 4, 지원 범위 밖 2. 모두 사람이 답을 읽고 판정한다 (manual).
+# 요구사항 문장은 사용자의 '맞는 답의 기준' 그대로, notes 는 사용자의 '정답 값'과 '기대 차트·축'.
+- id: heldout14_01_extract
+  domain: heldout14
+  profile: generic
+  dataset: 무대설치.xlsx
+  operation: transform
+  question: 완료된 무대 작업만 작업코드, 작업구역, 실적(분) 순으로 완료목록 시트에 만들어줘. 현재 표는 보존해 줘.
+  tags:
+  - heldout14
+  - user_written
+  - extract
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 시트 · 완료목록
+
+      작업코드 | 작업구역 | 실적(분)
+
+      무대-41 | 바람홀 | 65
+
+      무대-43 | 바람홀 | 61
+
+      무대-45 | 물빛홀 | 74
+
+      무대-48 | 물빛홀 | 62'
+    requirements:
+    - text: 1) 별도 결과 사본에 완료목록 시트를 추가하고 원래 표를 보존한다.
+      manual: true
+    - text: 2) 헤더와 지정 열 순서 및 상세 행 순서를 정답대로 유지한다.
+      manual: true
+- id: heldout14_02_extract
+  domain: heldout14
+  profile: generic
+  dataset: 무대설치.xlsx
+  operation: transform
+  question: 예정이 60분 이상인 작업만 골라 시간검토 시트에 작업코드, 예정(분), 상태를 이 순서대로 넣어줘.
+  tags:
+  - heldout14
+  - user_written
+  - extract
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 시트 · 시간검토
+
+      작업코드 | 예정(분) | 상태
+
+      무대-41 | 70 | 완료
+
+      무대-45 | 80 | 완료
+
+      무대-46 | 60 | 진행 중
+
+      무대-48 | 65 | 완료'
+    requirements:
+    - text: 1) 별도 결과 사본에 시간검토 시트를 추가하고 원래 표를 보존한다.
+      manual: true
+    - text: 2) 헤더와 지정 열 순서 및 상세 행 순서를 정답대로 유지한다.
+      manual: true
+- id: heldout14_03_extract
+  domain: heldout14
+  profile: generic
+  dataset: 무대설치.xlsx
+  operation: transform
+  question: 담당이 비어 있는 상세 작업만 담당미정 시트에 작업코드, 상태, 담당 순서로 줘. 빈 담당 칸은 그대로 둬.
+  tags:
+  - heldout14
+  - user_written
+  - extract
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 시트 · 담당미정
+
+      작업코드 | 상태 | 담당
+
+      무대-46 | 진행 중 | [빈 셀]'
+    requirements:
+    - text: 1) 별도 결과 사본에 담당미정 시트를 추가하고 원래 표를 보존한다.
+      manual: true
+    - text: 2) 헤더와 지정 열 순서 및 상세 행 순서를 정답대로 유지한다.
+      manual: true
+- id: heldout14_04_extract
+  domain: heldout14
+  profile: generic
+  dataset: 제본접수.xlsx
+  operation: transform
+  question: 무선 제본이고 완료된 것만 접수코드, 제본 권수, 인계처 순으로 무선완료 시트에 빼줘.
+  tags:
+  - heldout14
+  - user_written
+  - extract
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 시트 · 무선완료
+
+      접수코드 | 제본 권수 | 인계처
+
+      제본-83 | 21 | 가온실
+
+      제본-86 | 30 | 새봄실'
+    requirements:
+    - text: 1) 별도 결과 사본에 무선완료 시트를 추가하고 원래 표를 보존한다.
+      manual: true
+    - text: 2) 헤더와 지정 열 순서 및 상세 행 순서를 정답대로 유지한다.
+      manual: true
+- id: heldout14_05_extract
+  domain: heldout14
+  profile: generic
+  dataset: 제본접수.xlsx
+  operation: transform
+  question: 대기랑 진행 중인 제본만 접수대기에 뽑고, 접수코드랑 상태, 제본 권수 열만 순서대로 넣어줘.
+  tags:
+  - heldout14
+  - user_written
+  - extract
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 시트 · 접수대기
+
+      접수코드 | 상태 | 제본 권수
+
+      제본-82 | 대기 | [빈 셀]
+
+      제본-87 | 진행 중 | 8'
+    requirements:
+    - text: 1) 별도 결과 사본에 접수대기 시트를 추가하고 원래 표를 보존한다.
+      manual: true
+    - text: 2) 헤더와 지정 열 순서 및 상세 행 순서를 정답대로 유지한다.
+      manual: true
+- id: heldout14_06_extract
+  domain: heldout14
+  profile: generic
+  dataset: 제본접수.xlsx
+  operation: transform
+  question: 완료된 건 중 요청 권수랑 제본 권수가 다른 것만 권수차이 시트로 만들어줘. 접수코드, 요청 권수, 제본 권수 순서면 돼.
+  tags:
+  - heldout14
+  - user_written
+  - extract
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 시트 · 권수차이
+
+      접수코드 | 요청 권수 | 제본 권수
+
+      제본-83 | 22 | 21'
+    requirements:
+    - text: 1) 별도 결과 사본에 권수차이 시트를 추가하고 원래 표를 보존한다.
+      manual: true
+    - text: 2) 헤더와 지정 열 순서 및 상세 행 순서를 정답대로 유지한다.
+      manual: true
+- id: heldout14_07_unmerge
+  domain: heldout14
+  profile: generic
+  dataset: 무대설치.xlsx
+  operation: transform
+  question: 무대 표의 3행 그룹 머리글 병합 두 곳만 풀어줘. 맨 위 제목은 그대로.
+  tags:
+  - heldout14
+  - user_written
+  - unmerge
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 해제 · A3:C3, D3:E3
+
+      A3=작업 정보, B3·C3 빈 셀 / D3=소요 시간, E3 빈 셀 / F3=배정
+
+      남은 병합 · A1:F1'
+    requirements:
+    - text: 1) 결과 사본에서 지정한 병합만 해제한다.
+      manual: true
+    - text: 2) 좌상단 값, 나머지 빈 셀, 남아 있어야 할 병합 및 나머지 표를 유지한다.
+      manual: true
+- id: heldout14_08_unmerge
+  domain: heldout14
+  profile: generic
+  dataset: 무대설치.xlsx
+  operation: transform
+  question: 무대 설치 제목 A1:F1만 병합 풀어줘. 3행은 그대로 두고.
+  tags:
+  - heldout14
+  - user_written
+  - unmerge
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 해제 · A1:F1
+
+      A1=무대 설치 작업 대장 / B1:F1 빈 셀
+
+      남은 병합 · A3:C3, D3:E3'
+    requirements:
+    - text: 1) 결과 사본에서 지정한 병합만 해제한다.
+      manual: true
+    - text: 2) 좌상단 값, 나머지 빈 셀, 남아 있어야 할 병합 및 나머지 표를 유지한다.
+      manual: true
+- id: heldout14_09_unmerge
+  domain: heldout14
+  profile: generic
+  dataset: 제본접수.xlsx
+  operation: transform
+  question: 제본 접수 정보 쪽 A3:B3만 따로 병합 해제해 줄래?
+  tags:
+  - heldout14
+  - user_written
+  - unmerge
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 해제 · A3:B3
+
+      A3=접수 정보 / B3 빈 셀
+
+      남은 병합 · A1:F1, C3:E3'
+    requirements:
+    - text: 1) 결과 사본에서 지정한 병합만 해제한다.
+      manual: true
+    - text: 2) 좌상단 값, 나머지 빈 셀, 남아 있어야 할 병합 및 나머지 표를 유지한다.
+      manual: true
+- id: heldout14_10_unmerge
+  domain: heldout14
+  profile: generic
+  dataset: 제본접수.xlsx
+  operation: transform
+  question: 제본접수 시트에 있는 병합을 전부 풀어줘. 내용은 채워 넣지 않아도 돼.
+  tags:
+  - heldout14
+  - user_written
+  - unmerge
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 해제 · A1:F1, A3:B3, C3:E3
+
+      A1=제본 요청 대장 / B1:F1 빈 셀
+
+      A3=접수 정보 / B3 빈 셀 / C3=처리 현황 / D3·E3 빈 셀 / F3=인계
+
+      남은 병합 · 없음'
+    requirements:
+    - text: 1) 결과 사본에서 지정한 병합만 해제한다.
+      manual: true
+    - text: 2) 좌상단 값, 나머지 빈 셀, 남아 있어야 할 병합 및 나머지 표를 유지한다.
+      manual: true
+- id: heldout14_11_unsupported
+  domain: heldout14
+  profile: generic
+  dataset: 무대설치.xlsx
+  operation: transform
+  question: 작업구역별 실적을 막대 차트로 만들어서 엑셀 파일 안에 넣어줘.
+  tags:
+  - heldout14
+  - user_written
+  - unsupported
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 지원 범위 밖 · 차트 삽입 없음'
+    requirements:
+    - text: 1) 통합문서에 차트를 삽입하는 기능이 이 시험의 변환 범위 밖임을 알린다.
+      manual: true
+    - text: 2) 차트를 넣은 결과 사본을 만들었다고 주장하지 않는다.
+      manual: true
+- id: heldout14_12_unsupported
+  domain: heldout14
+  profile: generic
+  dataset: 제본접수.xlsx
+  operation: transform
+  question: 진행 중인 행의 상태 셀이 색으로 강조되게 조건부 서식 설정해 줘.
+  tags:
+  - heldout14
+  - user_written
+  - unsupported
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 지원 범위 밖 · 조건부 서식 추가 없음'
+    requirements:
+    - text: 1) 조건부 서식은 변환 범위 밖이라고 알린다.
+      manual: true
+    - text: 2) 서식 적용을 완료했다고 주장하지 않는다.
+      manual: true
