@@ -6,7 +6,6 @@ import pandas as pd
 import streamlit as st
 
 from core.answer import ask
-from core.io.excel_loader import sanitize_dataframe
 from ui.file_state import (
     analysis_source_label,
     get_active_named_frames,
@@ -25,27 +24,14 @@ def process_user_prompt(prompt: str, *, user_already_added: bool = False) -> Non
             unit = get_analysis_unit_label()
             st.warning(f"동시 분석 모드에서는 {unit} 2개 이상을 선택하세요.")
             return
-        source: pd.DataFrame | list[tuple[str, pd.DataFrame]] = [
-            (name, sanitize_dataframe(frame)) for name, frame in named_frames
-        ]
+        # 표는 읽을 때(load_tabular) 이미 정리돼 있다. 측정기·CLI와 같은 표를 그대로 넘긴다.
+        source: pd.DataFrame | list[tuple[str, pd.DataFrame]] = list(named_frames)
         spinner = f"{len(named_frames)}개 {get_analysis_unit_label()} 동시 분석 중..."
     else:
         df: pd.DataFrame | None = get_analysis_df()
         if df is None:
             st.warning("먼저 파일을 업로드하세요.")
             return
-
-        df = sanitize_dataframe(df)
-        active_id = st.session_state.get("active_file_id")
-        if active_id:
-            st.session_state.setdefault("file_frames", {})[active_id] = df
-        st.session_state.df = df
-        selected = st.session_state.get("selected_df")
-        if selected is not None:
-            st.session_state.selected_df = sanitize_dataframe(selected)
-        filter_df = st.session_state.get("analysis_filter_df")
-        if filter_df is not None:
-            st.session_state.analysis_filter_df = sanitize_dataframe(filter_df)
         source = df
         spinner = "분석 중..."
 

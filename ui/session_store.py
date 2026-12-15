@@ -90,7 +90,6 @@ def init_session_state() -> None:
         "analysis_context_label": None,
         "last_aggregate_df": None,
         "last_analysis_prompt": "",
-        "_df_sanitized": False,
         "show_analysis_code": False,
     }
     for key, value in defaults.items():

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import streamlit as st
 
-from core.io.excel_loader import load_tabular, sanitize_dataframe
+from core.io.excel_loader import load_tabular
 from core.io import table_structure
 from core.schema.quality import diagnose_dataframe, format_quality_summary, friendly_load_error
 from ui.display import for_preview_display, preview_column_labels, render_dataframe
@@ -30,19 +30,6 @@ def render_preview_section() -> None:
         return
 
     st.caption(f"미리보기 · {meta['name']}")
-
-    if not st.session_state.get("_preview_sanitized_ids"):
-        st.session_state._preview_sanitized_ids = set()
-
-    sanitized_ids: set[str] = st.session_state._preview_sanitized_ids
-    if preview_id not in sanitized_ids:
-        df = sanitize_dataframe(df)
-        st.session_state.setdefault("file_frames", {})[preview_id] = df
-        sanitized_ids.add(preview_id)
-        # 분석 대상과 같으면 분석용 df도 동기화
-        if preview_id == st.session_state.get("active_file_id"):
-            st.session_state.df = df
-            st.session_state._df_sanitized = True
 
     sheet_names = meta.get("sheet_names") or []
     current_sheet = meta.get("current_sheet")
@@ -140,9 +127,6 @@ def _switch_preview_sheet(file_id: str, meta: dict, sheet_name: str) -> None:
     st.session_state.setdefault("file_frames", {})[file_id] = df
     st.session_state.setdefault("sheet_frames", {})[f"{file_id}::{sheet_name}"] = df
 
-    sanitized_ids = st.session_state.setdefault("_preview_sanitized_ids", set())
-    sanitized_ids.discard(file_id)
-
     # 미리보는 파일이 곧 분석 대상이면…
     if file_id in (st.session_state.get("active_file_ids") or []):
         if file_id == st.session_state.get("active_file_id"):
@@ -156,7 +140,6 @@ def _switch_preview_sheet(file_id: str, meta: dict, sheet_name: str) -> None:
         if file_id == st.session_state.get("active_file_id"):
             st.session_state.df = df
             st.session_state.current_sheet = sheet_name
-            st.session_state._df_sanitized = True
             clear_selection_and_operation()
         # 사이드바 시트 multiselect는 위젯 생성 전에 맞춘다
         st.session_state._pending_sidebar_sheets = {
