@@ -10,7 +10,7 @@ Excel AI Analyzer는 이 작업을 **질문 한 줄**로 대신하는 것을 목
 - **질문은 자연어로:** "연구활동비 항목들의 실행예산 합계 평균을 구해줘"
 - **숫자는 코드로:** LLM은 표를 보며 pandas 코드를 한 단계씩 쓰고, 숫자는 그 코드를 실행해서 얻습니다. 답 표는 LLM이 타이핑한 값이 아니라 실행 결과입니다.
 - **결과는 바로 쓸 수 있게:** 결과 표 아래 버튼으로 엑셀(xlsx)을 내려받을 수 있습니다.
-- **데이터는 밖으로 나가지 않게:** 오픈 모델(기본 `qwen2.5-coder:32b`)을 사내 서버에서 [Ollama](https://ollama.com/)로 실행합니다. 외부 API를 쓰지 않습니다.
+- **데이터는 밖으로 나가지 않게:** 오픈 모델(기본 `gemma4:31b`)을 직접 운영하는 장비에서 [Ollama](https://ollama.com/)로 실행합니다. 외부 API를 쓰지 않습니다.
 
 특정 업무나 표 모양에 맞춘 규칙을 두지 않습니다. 어떤 행이 머리글·소계·메모인지, 질문을 어떻게 풀지는 LLM이 판단하고, 코드는 그 판단이 사실과 맞는지만 확인합니다.
 
@@ -59,7 +59,7 @@ flowchart TD
 ## 현재 한계
 
 - **정확도:** 처음 보는 문항 묶음에서 아직 절반 안팎만 맞힙니다. 측정은 `tests/benchmark`(`runner.py --live`)로 하고, 결과는 `correct` / `honest_failure` / `flagged_wrong` / `silent_wrong` / `crash`로 나눠 봅니다.
-- **모델 크기:** 기본 `qwen2.5-coder:32b`는 단계가 길어지면 같은 코드를 반복하거나 단계 한도에 걸리기도 합니다.
+- **되묻기:** 기본 `gemma4:31b`는 뜻이 여러 가지인 질문에도 되묻지 않고 한 가지 해석으로 답할 때가 많습니다.
 - **언어:** 여러 표를 함께 물으면 답 설명이 영어로 나올 때가 있습니다.
 - **표 구조 읽기:** LLM에는 위 40행·아래 15행만 보내므로 큰 표 중간의 소계는 놓칠 수 있습니다. 파일마다 10~30초가 더 들며 `EXCEL_ANALYZER_STRUCTURE=off`로 끌 수 있습니다.
 - **검증:** 엔진의 답은 사람이 정한 계획 검증을 거치지 않습니다. CLI 응답의 `validation_status`는 `not_run`입니다.
@@ -68,7 +68,7 @@ flowchart TD
 
 - **UI:** Streamlit
 - **Backend:** Python 3.12, pandas, openpyxl / xlrd, PyYAML
-- **LLM:** Ollama + 오픈 모델 `qwen2.5-coder:32b` (사내 서버에서 실행)
+- **LLM:** Ollama + 오픈 모델 `gemma4:31b`(질문에 답하기), `qwen2.5-coder:32b`(표 구조 읽기)
 - **시각화:** matplotlib
 - **Test / CI:** pytest, GitHub Actions
 
@@ -99,8 +99,9 @@ excel_ai_analyzer/
 **요구사항:** Python 3.12, Ollama 실행 중
 
 ```bash
-# 1) 모델 받기 (기본값: qwen2.5-coder:32b)
-ollama pull qwen2.5-coder:32b
+# 1) 모델 받기
+ollama pull gemma4:31b           # 질문에 답하는 모델
+ollama pull qwen2.5-coder:32b    # 표 구조를 읽는 모델
 
 # 2) 설치
 git clone https://github.com/Jihei-Boun/excel_ai_analyzer.git
@@ -116,7 +117,7 @@ STREAMLIT_PORT=8503 ./run.sh   # 다른 포트로 실행
 
 ### 환경 변수
 
-분석에 쓸 모델(기본 `qwen2.5-coder:32b`)과 Ollama 주소(기본 `http://localhost:11434`)는 환경 변수가 아니라 화면 왼쪽 사이드바에서 고릅니다. 기본값은 `core/constants.py`에 있습니다.
+분석에 쓸 모델(기본 `gemma4:31b`)과 Ollama 주소(기본 `http://localhost:11434`)는 환경 변수가 아니라 화면 왼쪽 사이드바에서 고릅니다. 기본값은 `core/constants.py`에 있습니다.
 
 | 변수 | 기본값 | 설명 |
 | --- | --- | --- |

@@ -50,7 +50,7 @@ expected:
 python -m tests.benchmark.generate_datasets
 
 # 실제 모델로 실행 (Ollama 필요, 기본 pytest에 없음)
-python -m tests.benchmark.runner --live --model qwen2.5-coder:32b
+python -m tests.benchmark.runner --live --model gemma4:31b
 # 결과를 원하는 폴더에 (A/B 비교 등): --results-dir benchmark_results/<이름>/after
 BENCHMARK_LIVE=1 pytest -m benchmark_live
 
