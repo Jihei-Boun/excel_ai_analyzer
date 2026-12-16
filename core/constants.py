@@ -34,7 +34,8 @@ def active_charts_dir() -> Path:
 # Ollama 기본값
 # ---------------------------------------------------------------------------
 DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434"
-DEFAULT_OLLAMA_MODEL = "qwen2.5-coder:32b"
+# 질문에 답하는 모델. 표 구조를 읽는 모델은 따로 있다 (core/io/table_structure.py DEFAULT_MODEL).
+DEFAULT_OLLAMA_MODEL = "gemma4:31b"
 OLLAMA_TIMEOUT_SEC = 5
 
 # ---------------------------------------------------------------------------
