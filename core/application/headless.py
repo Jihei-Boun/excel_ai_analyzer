@@ -281,7 +281,7 @@ def _execute(request: AnalyzeRequest, *, started: float) -> AnalyzeResponse:
             answer=answer,
             dest_dir=dest_dir,
             elapsed_ms=_elapsed_ms(started),
-            warnings=_table_structure_warnings(loaded),
+            warnings=table_structure_warnings([(item.label, item.frame) for item in loaded]),
             data_extra={"analysis_mode": request.analysis_mode},
         )
     finally:
@@ -493,16 +493,16 @@ def _allowlisted_meta(meta: dict | None) -> dict[str, Any]:
     return out
 
 
-def _table_structure_warnings(loaded: list[_LoadedInput]) -> list[WarningItem]:
-    """How each sheet was read (header row, summary rows left out, unverified layout)."""
+def table_structure_warnings(tables: list[tuple[str, pd.DataFrame]]) -> list[WarningItem]:
+    """How each (label, table) was read (header row, summary rows left out, unverified layout)."""
     warnings: list[WarningItem] = []
-    for item in loaded:
-        found = table_structure.notice(item.frame.attrs.get(table_structure.ATTRS_KEY))
+    for label, frame in tables:
+        found = table_structure.notice(frame.attrs.get(table_structure.ATTRS_KEY))
         if not found:
             continue
         code, message = found
-        if len(loaded) > 1:
-            message = f"[{item.label}] {message}"
+        if len(tables) > 1:
+            message = f"[{label}] {message}"
         warnings.append(WarningItem(code=code, message=message, stage="file_loading"))
     return warnings
 

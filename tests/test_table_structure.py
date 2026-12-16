@@ -316,18 +316,17 @@ def test_sanitize_keeps_table_structure_info(tmp_path) -> None:
 
 def test_headless_turns_the_notice_into_a_warning() -> None:
     import pandas as pd
-    from types import SimpleNamespace
 
-    from core.application.headless import _table_structure_warnings
+    from core.application.headless import table_structure_warnings
 
     frame = pd.DataFrame({"a": [1]})
     frame.attrs[ts.ATTRS_KEY] = {"source": "llm", "header_rows": [1], "excluded_rows": {"total": [5]}}
     quiet = pd.DataFrame({"a": [1]})
-    one = _table_structure_warnings([SimpleNamespace(frame=frame, label="a.xlsx")])
+    one = table_structure_warnings([("a.xlsx", frame)])
     assert [w.to_dict() for w in one] == [
         {"code": "table_rows_excluded", "message": "총계 1행(원본 5행)은 계산에서 제외했습니다.", "stage": "file_loading"}
     ]
-    two = _table_structure_warnings([SimpleNamespace(frame=frame, label="a.xlsx"), SimpleNamespace(frame=quiet, label="b.xlsx")])
+    two = table_structure_warnings([("a.xlsx", frame), ("b.xlsx", quiet)])
     assert [w.message for w in two] == ["[a.xlsx] 총계 1행(원본 5행)은 계산에서 제외했습니다."]
 
 

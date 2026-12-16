@@ -37,6 +37,7 @@ from core.application.headless import (
     _parse_model,
     _parse_timeout,
     answer_response,
+    table_structure_warnings,
 )
 from core.constants import DEFAULT_OLLAMA_MODEL
 from core.io.excel_loader import load_tabular
@@ -164,6 +165,7 @@ def _transform(request: dict[str, Any], *, started: float):
         answer=answer,
         dest_dir=request["output_dir"],
         elapsed_ms=_elapsed_ms(started),
+        warnings=table_structure_warnings(tables),
         data_extra=data_extra,
         workbook=workbook,
     )
