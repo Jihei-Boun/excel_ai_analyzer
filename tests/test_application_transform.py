@@ -16,6 +16,7 @@ from openpyxl import Workbook, load_workbook
 
 from core.application.contracts import CLI_EXIT_CODES
 from core.application.transform import sheet_title, transform_excel
+from core.io import table_structure
 
 
 @pytest.fixture
@@ -109,6 +110,33 @@ def test_answer_table_is_added_as_a_new_sheet_on_a_copy(tmp_path: Path, fake_mod
     # 엔진은 모든 시트를 시트 이름으로 받는다.
     first = seen[0][-1]["content"]
     assert '"명단"' in first and '"메모"' in first
+
+
+def test_response_warns_when_a_sheet_layout_could_not_be_verified(
+    tmp_path: Path, fake_model, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """표 구조를 확인하지 못한 시트는 analyze와 똑같이 응답의 warnings로 알린다. 답과 사본은 그대로 나온다."""
+
+    def _reader(_model):
+        def _ask(_system, prompt):
+            # '메모' 시트(1열 2행)만 올바로 읽고, '명단'은 읽지 못한다.
+            if "참고" not in prompt:
+                return {}
+            return {"header_rows": [1], "first_column": "A", "last_column": "A", "first_data_row": 2, "last_data_row": 2}
+
+        return _ask
+
+    monkeypatch.delenv(table_structure.ENABLE_ENV)
+    monkeypatch.setattr(table_structure, "_ollama_ask", _reader)
+    fake_model([PICK, {"action": "answer", "table": "영업 명단", "note": "영업 2명을 뽑았습니다."}])
+    response = transform_excel(_request(_book(tmp_path / "명단.xlsx"), _out(tmp_path)))
+
+    assert response["status"] == "success", response
+    assert response["data"]["new_sheet"] == "영업 명단"
+    assert [(w["code"], w["stage"]) for w in response["warnings"]] == [
+        (table_structure.NOTICE_UNVERIFIED, "file_loading")
+    ]
+    assert response["warnings"][0]["message"].startswith("[명단] ")
 
 
 def test_question_back_writes_no_file(tmp_path: Path, fake_model) -> None:
