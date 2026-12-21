@@ -168,7 +168,7 @@ def load_operator_config(path: str | Path) -> OperatorConfig:
     extensions = payload.get("allowed_extensions") or [".xlsx", ".xls", ".xlsm", ".csv"]
     if not isinstance(extensions, list):
         raise ConfigError("invalid_config", "allowed_extensions가 필요하다.")
-    max_timeout = _timeout_setting(payload, "max_timeout_seconds", 180)
+    max_timeout = _timeout_setting(payload, "max_timeout_seconds", 300)
     return OperatorConfig(
         python_path=python_path,
         repo_cwd=repo_cwd,

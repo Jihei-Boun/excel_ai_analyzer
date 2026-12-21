@@ -57,8 +57,12 @@ from core.io.excel_loader import (
     is_excel_path,
     load_tabular,
 )
+from core import deadline
 from core.answer import Answer, ask
 from core.io import table_structure
+
+# 시간 제한 안에서 응답(JSON, 결과 파일)을 쓰는 데 남겨 두는 시간.
+RESPONSE_MARGIN_SECONDS = 5.0
 
 _UNSAFE_OUTPUT_MARKERS = ("안전하지 않은 코드", "shouldn't use", "malicious")
 
@@ -273,19 +277,29 @@ def _parse_sheet(raw: Any, *, index: int) -> str | int:
 
 def _execute(request: AnalyzeRequest, *, started: float) -> AnalyzeResponse:
     dest_dir = request_output_dir(request.output_directory, request.request_id)
-    loaded = [_load_input(item) for item in request.inputs]
-    try:
-        answer = _ask(request, loaded)
-        return answer_response(
-            request_id=request.request_id,
-            answer=answer,
-            dest_dir=dest_dir,
-            elapsed_ms=_elapsed_ms(started),
-            warnings=table_structure_warnings([(item.label, item.frame) for item in loaded]),
-            data_extra={"analysis_mode": request.analysis_mode},
-        )
-    finally:
-        _assert_inputs_unchanged(loaded)
+    with deadline.until(work_seconds(request.timeout_seconds, started)):
+        loaded = [_load_input(item) for item in request.inputs]
+        try:
+            answer = _ask(request, loaded)
+            return answer_response(
+                request_id=request.request_id,
+                answer=answer,
+                dest_dir=dest_dir,
+                elapsed_ms=_elapsed_ms(started),
+                warnings=table_structure_warnings([(item.label, item.frame) for item in loaded]),
+                data_extra={"analysis_mode": request.analysis_mode},
+            )
+        finally:
+            _assert_inputs_unchanged(loaded)
+
+
+def work_seconds(timeout_seconds: float, started: float) -> float:
+    """요청의 시간 제한에서 이미 쓴 시간과 응답을 쓸 여유를 뺀, 일할 수 있는 시간.
+
+    부르는 쪽은 시간 제한이 지나면 프로세스를 끝내므로, 그 전에 멈추고 timeout 응답을 써야 한다.
+    """
+    margin = min(RESPONSE_MARGIN_SECONDS, timeout_seconds * 0.1)
+    return timeout_seconds - margin - (time.perf_counter() - started)
 
 
 def _load_input(source: InputSource) -> _LoadedInput:
@@ -406,8 +420,12 @@ def _unique_frame_labels(loaded: list[_LoadedInput]) -> list[str]:
     return labels
 
 
-# 엔진이 답을 내지 않은 경우의 상태. 되묻기와 단계 한도는 실패가 아니라 cannot_plan이다.
-_NOT_ANSWERED_CODES = {"asked": "needs_clarification"}
+# 엔진이 답을 내지 않은 경우의 (상태, 코드, 다시 시도할 만한지). 되묻기와 단계 한도는 실패가 아니라 cannot_plan이다.
+_NOT_ANSWERED = {
+    "asked": ("cannot_plan", "needs_clarification", False),
+    "time limit": ("timeout", "timeout", True),
+}
+_NO_ANSWER = ("cannot_plan", "no_answer", False)
 
 
 def answer_response(
@@ -428,13 +446,14 @@ def answer_response(
     data.update(_allowlisted_meta(meta))
     warnings = list(warnings or [])
     if answer.table is None:
+        status, code, retryable = _NOT_ANSWERED.get(stopped, _NO_ANSWER)
         return error_response(
             request_id=request_id,
-            status="cannot_plan",
-            code=_NOT_ANSWERED_CODES.get(stopped, "no_answer"),
+            status=status,
+            code=code,
             message=_public_error_message(answer.text),
             stage="analysis",
-            retryable=False,
+            retryable=retryable,
             elapsed_ms=elapsed_ms,
             text=answer.text,
             data=data,

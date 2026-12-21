@@ -30,7 +30,7 @@ from core.application.artifacts import (
     sha256_file,
     write_bytes_artifact,
 )
-from core.application.contracts import CONTRACT_VERSION, ContractError, error_response
+from core.application.contracts import CONTRACT_VERSION, DEFAULT_TIMEOUT_SECONDS, ContractError, error_response
 from core.application.headless import (
     _elapsed_ms,
     _exception_response,
@@ -38,7 +38,9 @@ from core.application.headless import (
     _parse_timeout,
     answer_response,
     table_structure_warnings,
+    work_seconds,
 )
+from core import deadline
 from core.constants import DEFAULT_OLLAMA_MODEL
 from core.io.excel_loader import load_tabular
 
@@ -75,7 +77,8 @@ def transform_excel(payload: Any) -> dict[str, Any]:
         request_id = request["request_id"]
         source = request["source"]
         source_sha = sha256_file(source)
-        response = _transform(request, started=started)
+        with deadline.until(work_seconds(request["timeout_seconds"], started)):
+            response = _transform(request, started=started)
         _assert_unchanged(source, source_sha)
         return json_safe(response.to_dict())
     except ContractError as exc:
@@ -137,7 +140,7 @@ def _parse(payload: Any) -> dict[str, Any]:
         "source": source,
         "output_dir": output_dir,
         "model": model,
-        "timeout_seconds": _parse_timeout(payload.get("timeout_seconds", 180)),
+        "timeout_seconds": _parse_timeout(payload.get("timeout_seconds", DEFAULT_TIMEOUT_SECONDS)),
     }
 
 
