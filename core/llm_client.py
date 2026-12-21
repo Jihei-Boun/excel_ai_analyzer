@@ -8,6 +8,8 @@ from typing import Any
 
 import requests
 
+from core import deadline
+
 
 def chat_json(
     prompt: str,
@@ -83,7 +85,7 @@ def _chat_raw(
     if think is not None:
         payload["think"] = think
 
-    response = requests.post(url, json=payload, timeout=timeout)
+    response = requests.post(url, json=payload, timeout=deadline.cap(timeout))
     response.raise_for_status()
     return str(response.json()["message"]["content"] or "")
 

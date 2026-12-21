@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import json
+import math
 from pathlib import Path
 import re
 import time
@@ -26,6 +27,7 @@ from typing import Any, Callable
 import numpy as np
 import pandas as pd
 
+from core import deadline
 from core.analysis import sandbox
 from core.constants import OLLAMA_NUM_CTX
 from core.display import chart_draw
@@ -169,7 +171,8 @@ def _preview(df: pd.DataFrame, rows: int | str = PREVIEW_ROWS) -> str:
 
 def _run_python(code: str, tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     # 운영체제 한도가 걸린 별도 프로세스에서 실행한다 (core/analysis/sandbox.py).
-    return sandbox.run_code(code, tables)
+    # 요청에 마감이 있으면 남은 시간보다 오래 기다리지 않는다.
+    return sandbox.run_code(code, tables, timeout=math.ceil(deadline.cap(sandbox.TIMEOUT_SECONDS)))
 
 
 def _error_report(exc: Exception, code: str, tables: dict[str, pd.DataFrame]) -> str:
@@ -236,7 +239,12 @@ def run(
     last_code = None
     for _ in range(max_steps):
         t0 = time.time()
-        reply = chat(messages)
+        if deadline.expired():
+            return RunResult(None, "", steps, "time limit")
+        try:
+            reply = chat(messages)
+        except deadline.DeadlineExceeded:
+            return RunResult(None, "", steps, "time limit")
         messages.append({"role": "assistant", "content": reply})
         try:
             act = _parse_action(reply)
@@ -293,6 +301,8 @@ def run(
                     checks.append("CHECK: this is exactly the same code as your previous step, so the result is the same as before.")
                 obs = f'saved as "{name}"\n' + _preview(out) + ("\n" + "\n".join(checks) if checks else "")
                 last_error = ""
+            except deadline.DeadlineExceeded:
+                return RunResult(None, "", steps, "time limit")
             except Exception as exc:  # noqa: BLE001
                 report = _error_report(exc, code, tables)
                 obs = report
@@ -325,7 +335,12 @@ def ollama_chat(model: str, base_url: str = "http://localhost:11434", timeout: i
         }
         if think is not None:  # None이면 모델 기본값(qwen3는 켜짐)
             payload["think"] = think
-        resp = requests.post(f"{base_url}/api/chat", json=payload, timeout=timeout)
+        try:
+            resp = requests.post(f"{base_url}/api/chat", json=payload, timeout=deadline.cap(timeout))
+        except requests.Timeout as exc:
+            if deadline.expired():  # 요청의 마감 때문에 끊었다 (모델 한 번의 한도가 아니라)
+                raise deadline.DeadlineExceeded("the request's time limit was reached") from exc
+            raise
         resp.raise_for_status()
         return str(resp.json()["message"]["content"] or "")
 
@@ -333,6 +348,7 @@ def ollama_chat(model: str, base_url: str = "http://localhost:11434", timeout: i
 
 
 NOT_FOUND_REPLY = "단계 한도 안에 답을 찾지 못했습니다. 질문을 더 구체적으로 바꿔 다시 물어봐 주세요."
+TIME_LIMIT_REPLY = "시간 제한 안에 답을 내지 못했습니다. 질문을 나누거나 시간 제한을 늘려 다시 시도해 주세요."
 
 
 def answer_for_app(
@@ -376,4 +392,6 @@ def answer_for_app(
         return table, reply, meta
     if res.stopped == "asked":
         return None, res.note, meta
+    if res.stopped == "time limit":
+        return None, TIME_LIMIT_REPLY, meta
     return None, NOT_FOUND_REPLY, meta

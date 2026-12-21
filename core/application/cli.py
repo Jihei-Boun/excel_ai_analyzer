@@ -4,7 +4,10 @@ Usage:
     python -m core.application.cli < request.json > response.json
 
 Logs and diagnostics go to stderr. Exit codes follow contracts.CLI_EXIT_CODES.
-This CLI does not implement incomplete thread timeouts or cancellation.
+timeout_seconds is honoured for "analyze" and "transform": model calls and code
+steps wait no longer than the time left, and when the time is up the CLI stops
+and answers with status "timeout" (exit code 6) shortly before the limit, so a
+caller that kills the process at the limit still gets a response.
 
 operation "read_range" reads stored cells only. It never reaches analyze_excel,
 the routers, or the model.
