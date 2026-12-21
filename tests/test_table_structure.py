@@ -446,3 +446,29 @@ def test_a_model_that_cannot_be_reached_is_tried_again(tmp_path, monkeypatch) ->
         with pytest.raises(ts.StructureError, match="llm_unavailable"):
             ts.read_with_llm(path, 0)
     assert len(calls) == 2
+
+
+def test_layout_request_matches_the_answering_model(monkeypatch) -> None:
+    """One model does both jobs: same model and context size (no reload), thinking off."""
+    from core import llm_client
+    from core.analysis import step_engine
+    from core.constants import DEFAULT_OLLAMA_MODEL
+
+    sent = []
+
+    class Reply:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {"message": {"content": "{}"}}
+
+    monkeypatch.delenv(ts.MODEL_ENV, raising=False)
+    monkeypatch.setattr(llm_client.requests, "post", lambda url, json, timeout: sent.append(json) or Reply())
+    ts._ollama_ask(ts.DEFAULT_MODEL)("system", "prompt")
+    step_engine.ollama_chat(DEFAULT_OLLAMA_MODEL)([{"role": "user", "content": "q"}])
+
+    layout, answer = sent
+    assert layout["model"] == answer["model"] == DEFAULT_OLLAMA_MODEL
+    assert layout["options"]["num_ctx"] == answer["options"]["num_ctx"]
+    assert layout["think"] is False

@@ -16,8 +16,13 @@ def chat_json(
     base_url: str,
     model: str,
     timeout: int = 300,
+    num_ctx: int | None = None,
+    think: bool | None = None,
 ) -> dict[str, Any]:
-    """Ollama chat API로 JSON 객체 응답을 받는다."""
+    """Ollama chat API로 JSON 객체 응답을 받는다.
+
+    num_ctx·think가 None이면 보내지 않아 모델 기본값을 쓴다.
+    """
     content = _chat_raw(
         prompt,
         system=system,
@@ -25,6 +30,8 @@ def chat_json(
         model=model,
         timeout=timeout,
         format_json=True,
+        num_ctx=num_ctx,
+        think=think,
     )
     return _extract_json_object(content)
 
@@ -56,6 +63,8 @@ def _chat_raw(
     model: str,
     timeout: int,
     format_json: bool,
+    num_ctx: int | None = None,
+    think: bool | None = None,
 ) -> str:
     url = f"{base_url.rstrip('/')}/api/chat"
     payload: dict[str, Any] = {
@@ -69,6 +78,10 @@ def _chat_raw(
     }
     if format_json:
         payload["format"] = "json"
+    if num_ctx is not None:
+        payload["options"]["num_ctx"] = num_ctx
+    if think is not None:
+        payload["think"] = think
 
     response = requests.post(url, json=payload, timeout=timeout)
     response.raise_for_status()
