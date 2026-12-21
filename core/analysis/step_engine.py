@@ -27,6 +27,7 @@ import numpy as np
 import pandas as pd
 
 from core.analysis import sandbox
+from core.constants import OLLAMA_NUM_CTX
 from core.display import chart_draw
 from core.io.excel_loader import SOURCE_ATTRS_KEY
 
@@ -319,7 +320,7 @@ def ollama_chat(model: str, base_url: str = "http://localhost:11434", timeout: i
             "model": model,
             "stream": False,
             "format": "json",
-            "options": {"temperature": 0, "num_ctx": 32768},
+            "options": {"temperature": 0, "num_ctx": OLLAMA_NUM_CTX},
             "messages": messages,
         }
         if think is not None:  # None이면 모델 기본값(qwen3는 켜짐)

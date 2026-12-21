@@ -60,15 +60,14 @@ flowchart TD
 
 - **정확도:** 처음 보는 문항 묶음에서 아직 절반 안팎만 맞힙니다. 측정은 `tests/benchmark`(`runner.py --live`)로 하고, 결과는 `correct` / `honest_failure` / `flagged_wrong` / `silent_wrong` / `crash`로 나눠 봅니다.
 - **되묻기:** 기본 `gemma4:31b`는 뜻이 여러 가지인 질문에도 되묻지 않고 한 가지 해석으로 답할 때가 많습니다.
-- **언어:** 여러 표를 함께 물으면 답 설명이 영어로 나올 때가 있습니다.
-- **표 구조 읽기:** LLM에는 위 40행·아래 15행만 보내므로 큰 표 중간의 소계는 놓칠 수 있습니다. 파일마다 10~30초가 더 들며 `EXCEL_ANALYZER_STRUCTURE=off`로 끌 수 있습니다.
+- **표 구조 읽기:** LLM에는 위 40행·아래 15행만 보내므로 큰 표 중간의 소계는 놓칠 수 있습니다. 시트마다 보통 3~9초가 더 들며 `EXCEL_ANALYZER_STRUCTURE=off`로 끌 수 있습니다.
 - **검증:** 엔진의 답은 사람이 정한 계획 검증을 거치지 않습니다. CLI 응답의 `validation_status`는 `not_run`입니다.
 
 ## Tech Stack
 
 - **UI:** Streamlit
 - **Backend:** Python 3.12, pandas, openpyxl / xlrd, PyYAML
-- **LLM:** Ollama + 오픈 모델 `gemma4:31b`(질문에 답하기), `qwen2.5-coder:32b`(표 구조 읽기)
+- **LLM:** Ollama + 오픈 모델 `gemma4:31b` (질문에 답하기와 표 구조 읽기)
 - **시각화:** matplotlib
 - **Test / CI:** pytest, GitHub Actions
 
@@ -100,8 +99,7 @@ excel_ai_analyzer/
 
 ```bash
 # 1) 모델 받기
-ollama pull gemma4:31b           # 질문에 답하는 모델
-ollama pull qwen2.5-coder:32b    # 표 구조를 읽는 모델
+ollama pull gemma4:31b           # 질문에 답하고 표 구조도 읽는 모델
 
 # 2) 설치
 git clone https://github.com/Jihei-Boun/excel_ai_analyzer.git
@@ -123,7 +121,7 @@ STREAMLIT_PORT=8503 ./run.sh   # 다른 포트로 실행
 | --- | --- | --- |
 | `STREAMLIT_PORT` | `8502` | `run.sh` 실행 포트 |
 | `EXCEL_ANALYZER_STRUCTURE` | (켜짐) | `off`이면 표 구조를 LLM으로 판단하지 않고 셀 그대로 읽음 |
-| `EXCEL_ANALYZER_STRUCTURE_MODEL` | `qwen2.5-coder:32b` | 표 구조를 판단할 모델 |
+| `EXCEL_ANALYZER_STRUCTURE_MODEL` | `gemma4:31b` | 표 구조를 판단할 모델 |
 | `EXCEL_ANALYZER_OLLAMA_URL` | `http://localhost:11434` | 표 구조 판단에 쓸 Ollama 주소 |
 
 ### 화면 없이 호출하기
@@ -153,7 +151,6 @@ pytest
 ## Roadmap
 
 - [ ] 처음 보는 문항에서의 정확도 높이기 (측정 결과로 판단)
-- [ ] 여러 표 질문의 답 언어 맞추기
 - [ ] CLI `timeout_seconds`를 실제 실행 시간 한도로 쓰기
 - [ ] 더 큰 모델과 정확도·속도 비교
 - [ ] Hermes skill 연결 정리

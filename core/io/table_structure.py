@@ -34,13 +34,13 @@ from typing import Any, Callable
 import pandas as pd
 from openpyxl.utils import column_index_from_string, get_column_letter
 
-from core.constants import DEFAULT_OLLAMA_BASE_URL
+from core.constants import DEFAULT_OLLAMA_BASE_URL, DEFAULT_OLLAMA_MODEL, OLLAMA_NUM_CTX
 
 ATTRS_KEY = "table_structure"
 ENABLE_ENV = "EXCEL_ANALYZER_STRUCTURE"  # "off" disables the LLM step
 MODEL_ENV = "EXCEL_ANALYZER_STRUCTURE_MODEL"
 BASE_URL_ENV = "EXCEL_ANALYZER_OLLAMA_URL"
-DEFAULT_MODEL = "qwen2.5-coder:32b"
+DEFAULT_MODEL = DEFAULT_OLLAMA_MODEL
 TIMEOUT_SEC = 180
 
 HEAD_ROWS = 40
@@ -177,7 +177,11 @@ def _ollama_ask(model: str) -> AskFn:
     base_url = os.environ.get(BASE_URL_ENV, "").strip() or DEFAULT_OLLAMA_BASE_URL
 
     def ask(system: str, prompt: str) -> dict[str, Any]:
-        return chat_json(prompt, system=system, base_url=base_url, model=model, timeout=TIMEOUT_SEC)
+        # 생각을 켜도 읽은 표는 같고 4.6배 느렸다 (12-16 밤 105시트). 생각이 없는 모델에 false는 무시된다.
+        return chat_json(
+            prompt, system=system, base_url=base_url, model=model, timeout=TIMEOUT_SEC,
+            num_ctx=OLLAMA_NUM_CTX, think=False,
+        )
 
     return ask
 

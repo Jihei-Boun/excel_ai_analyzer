@@ -34,8 +34,10 @@ def active_charts_dir() -> Path:
 # Ollama 기본값
 # ---------------------------------------------------------------------------
 DEFAULT_OLLAMA_BASE_URL = "http://localhost:11434"
-# 질문에 답하는 모델. 표 구조를 읽는 모델은 따로 있다 (core/io/table_structure.py DEFAULT_MODEL).
+# 질문에 답하는 모델. 표 구조도 기본으로 같은 모델이 읽는다 (core/io/table_structure.py).
 DEFAULT_OLLAMA_MODEL = "gemma4:31b"
+# 한 모델이 두 일을 하므로 문맥 크기를 맞춘다. 다르면 Ollama가 요청마다 모델을 다시 올린다.
+OLLAMA_NUM_CTX = 32768
 OLLAMA_TIMEOUT_SEC = 5
 
 # ---------------------------------------------------------------------------
