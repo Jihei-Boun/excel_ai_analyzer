@@ -36,6 +36,9 @@ class ExpectedSpec:
     # 되묻기·표에 없는 질문처럼 사람이 답 문장을 읽고 판정해야 하는 문항
     manual_grade: bool = False
     notes: str = ""
+    # 편집 문항: 사용자가 쓴 '기대 변경'(바뀌어야 할 칸, 또는 '없음')과 '지켜야 할 것'을 한 줄씩
+    edits: list[str] = field(default_factory=list)
+    keep: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -79,6 +82,8 @@ def _parse_expected(data: dict[str, Any] | None) -> ExpectedSpec:
         requirements=[dict(r) for r in (data.get("requirements") or [])],
         manual_grade=bool(data.get("manual_grade") or False),
         notes=str(data.get("notes") or ""),
+        edits=[str(e) for e in (data.get("edits") or [])],
+        keep=[str(k) for k in (data.get("keep") or [])],
     )
 
 

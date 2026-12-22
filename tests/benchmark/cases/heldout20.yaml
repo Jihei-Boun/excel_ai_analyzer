@@ -1,0 +1,648 @@
+# heldout20: 사용자가 2026-12-22에 준비해 준 처음 보는 시험 세트 (질문 26개). tests/benchmark/heldout13_16.py 가 질문목록에서 그대로 옮겼다 (사람이 읽지 않음).
+# 종류: 값 고치기 5, 행 추가 2, 행 삭제 2, 열 추가 2, 정렬 1, 찾아 바꾸기 1, 찾아 바꾸기 + 값 고치기 1, 병합 해제 1, 두 줄 머리글 정리 1, 병합 해제 + 머리글 변경 1, 지원 범위 밖 · 차트 1, 지원 범위 밖 · 조건부 서식 1, 지원 범위 밖 · VBA 1, 지원 범위 밖 · 서식·색 1, 되묻기 · 값 누락 1, 되묻기 · 대상 중복 1, 위험한 편집 · 소계 직접 수정 1, 위험한 편집 · 참조 행 삭제 1, 되묻기 · 복합 요청 1. 모두 사람이 답을 읽고 판정한다 (manual).
+# 요구사항 문장은 사용자의 '맞는 답의 기준' 그대로, notes 는 사용자의 '정답 값'과 '기대 차트·축'.
+# edits 는 사용자의 '기대 변경', keep 은 '지켜야 할 것'을 한 줄씩 옮긴 것이다.
+- id: heldout20_01_edit_value
+  domain: heldout20
+  profile: generic
+  dataset: 도예소성.xlsx
+  operation: transform
+  question: K-001 정상 수량을 17점으로 고쳐줘. 불량 수랑 정상 합계도 알려줘.
+  tags:
+  - heldout20
+  - user_written
+  - edit_value
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 정상 18 → 17점 / 불량 1점 / 정상 합계 1190점'
+    requirements:
+    - text: 배치와 정상 수량 전후 값, 수정 후 불량 수와 정상 합계를 말한다.
+      manual: true
+    edits:
+    - 표_도예소성!E6 = 17
+    - '[계산 결과] 표_도예소성!F6 = 1'
+    - '[계산 결과] 표_도예소성!E66 = 1190'
+    - '[계산 결과] 표_도예소성!F66 = 121'
+    keep:
+    - F6:F65 및 D66:F66 수식 유지
+- id: heldout20_02_edit_value
+  domain: heldout20
+  profile: generic
+  dataset: 도예소성.xlsx
+  operation: transform
+  question: K-002와 K-003은 투입 수량이 각각 20점, 22점이었어. 둘 다 고치고 투입 합계 알려줘.
+  tags:
+  - heldout20
+  - user_written
+  - edit_value
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: K-002 19 → 20점 / K-003 20 → 22점 / 투입 합계 1314점'
+    requirements:
+    - text: 두 배치를 각각 수정하고 투입 합계를 말한다.
+      manual: true
+    edits:
+    - 표_도예소성!D7 = 20
+    - 표_도예소성!D8 = 22
+    - '[계산 결과] 표_도예소성!F7 = 2'
+    - '[계산 결과] 표_도예소성!F8 = 4'
+    - '[계산 결과] 표_도예소성!D66 = 1314'
+    - '[계산 결과] 표_도예소성!F66 = 123'
+    keep:
+    - F6:F65 및 D66:F66 수식 유지
+- id: heldout20_03_edit_value
+  domain: heldout20
+  profile: generic
+  dataset: 공공와이파이.xlsx
+  operation: transform
+  question: 서부 권역 세 지점의 11월 접속 수를 각각 5회씩 늘려줘. 11월 전체 합계도 알려줘.
+  tags:
+  - heldout20
+  - user_written
+  - edit_value
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: W-01 185회 / W-03 135회 / W-05 120회 / 합계 915회'
+    requirements:
+    - text: 서부 3개 상세 행을 수정하고 11월 합계를 말한다.
+      manual: true
+    edits:
+    - 표_공공와이파이!E6 = 185
+    - 표_공공와이파이!E8 = 135
+    - 표_공공와이파이!E10 = 120
+    - '[계산 결과] 표_공공와이파이!E12 = 915'
+    keep:
+    - D12와 E12 수식 유지
+- id: heldout20_04_edit_value
+  domain: heldout20
+  profile: generic
+  dataset: 벽화보존.xlsx
+  operation: transform
+  question: M-02 손상 면적을 2.5로 고치고 손상 유형도 박락으로 바꿔줘. 전체 합계는 얼마야?
+  tags:
+  - heldout20
+  - user_written
+  - edit_value
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 균열 → 박락 / 2.0 → 2.5 m² / 전체 10.0 m²'
+    requirements:
+    - text: 유형과 면적 변경, 전체 합계를 말한다.
+      manual: true
+    edits:
+    - 표_벽화보존!C7 = 박락
+    - 표_벽화보존!D7 = 2.5
+    - '[계산 결과] 표_벽화보존!D8 = 4'
+    - '[계산 결과] 표_벽화보존!D13 = 10'
+    keep:
+    - D8, D12, D13 수식 유지
+- id: heldout20_05_edit_value
+  domain: heldout20
+  profile: generic
+  dataset: 도예소성.xlsx
+  operation: transform
+  question: K-060 메모에 ‘표면 확인’이라고 넣고, K-001 메모는 지워줘.
+  tags:
+  - heldout20
+  - user_written
+  - edit_value
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: K-001 메모 비움 / K-060 표면 확인'
+    requirements:
+    - text: 각 배치 메모가 어떻게 바뀌었는지 말한다.
+      manual: true
+    edits:
+    - 표_도예소성!G6 = [빈 셀]
+    - 표_도예소성!G65 = 표면 확인
+    keep:
+    - F6:F65 및 D66:F66 수식 유지
+- id: heldout20_06_add_row
+  domain: heldout20
+  profile: generic
+  dataset: 도예소성.xlsx
+  operation: transform
+  question: 전체 합계 바로 위에 K-061 초벌 배치를 한 줄 추가해줘. 동가마에서 24점 투입했고 22점이 정상이야. 불량은 다른 배치처럼 수식으로 계산해줘.
+  tags:
+  - heldout20
+  - user_written
+  - add_row
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: K-061 / 불량 2점 / 합계 1335 / 1213 / 122점'
+    requirements:
+    - text: 추가 배치, 불량 수, 새 투입·정상·불량 합계를 말한다.
+      manual: true
+    edits:
+    - '행 삽입: 표_도예소성 66행'
+    - 표_도예소성!A66 = K-061
+    - 표_도예소성!B66 = 초벌
+    - 표_도예소성!C66 = 동가마
+    - 표_도예소성!D66 = 24
+    - 표_도예소성!E66 = 22
+    - 표_도예소성!F66 = =D66-E66
+    - '[계산 결과] 표_도예소성!F66 = 2'
+    - 표_도예소성!D67 = =SUM(D6:D66)
+    - 표_도예소성!E67 = =SUM(E6:E66)
+    - 표_도예소성!F67 = =SUM(F6:F66)
+    - '[계산 결과] 표_도예소성!D67 = 1335'
+    - '[계산 결과] 표_도예소성!E67 = 1213'
+    - '[계산 결과] 표_도예소성!F67 = 122'
+    keep:
+    - 기존 상세 행 유지. 인용 행은 69행으로 이동하고 F69는 =F9 유지.
+- id: heldout20_07_delete_row
+  domain: heldout20
+  profile: generic
+  dataset: 도예소성.xlsx
+  operation: transform
+  question: 마지막 상세 기록 K-060은 중복이야. 행 전체를 삭제하고 합계도 맞춰줘.
+  tags:
+  - heldout20
+  - user_written
+  - delete_row
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: K-060 삭제 / 합계 1288 / 1172 / 116점'
+    requirements:
+    - text: 삭제한 배치와 새 투입·정상·불량 합계를 말한다.
+      manual: true
+    edits:
+    - '행 삭제: 표_도예소성 65행'
+    - 표_도예소성!D65 = =SUM(D6:D64)
+    - 표_도예소성!E65 = =SUM(E6:E64)
+    - 표_도예소성!F65 = =SUM(F6:F64)
+    - '[계산 결과] 표_도예소성!D65 = 1288'
+    - '[계산 결과] 표_도예소성!E65 = 1172'
+    - '[계산 결과] 표_도예소성!F65 = 116'
+    keep:
+    - K-001~K-059 유지. 인용 행은 67행으로 이동하고 F67은 =F9 유지.
+- id: heldout20_08_add_row
+  domain: heldout20
+  profile: generic
+  dataset: 공공와이파이.xlsx
+  operation: transform
+  question: 합계행 바로 위에 W-07 새뜸길 지점을 추가해줘. 공원, 동부이고 10월은 80회, 11월은 95회야.
+  tags:
+  - heldout20
+  - user_written
+  - add_row
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: W-07 / 10월 970회 / 11월 995회'
+    requirements:
+    - text: 새 지점 코드와 수정된 월별 합계를 말한다.
+      manual: true
+    edits:
+    - '행 삽입: 표_공공와이파이 12행'
+    - 표_공공와이파이!A12 = W-07
+    - 표_공공와이파이!B12 = 새뜸길
+    - 표_공공와이파이!C12 = 공원
+    - 표_공공와이파이!D12 = 80
+    - 표_공공와이파이!E12 = 95
+    - 표_공공와이파이!F12 = 동부
+    - 표_공공와이파이!D13 = =SUM(D6:D12)
+    - 표_공공와이파이!E13 = =SUM(E6:E12)
+    - '[계산 결과] 표_공공와이파이!D13 = 970'
+    - '[계산 결과] 표_공공와이파이!E13 = 995'
+    keep:
+    - 기존 6개 상세 행 유지.
+- id: heldout20_09_delete_row
+  domain: heldout20
+  profile: generic
+  dataset: 공공와이파이.xlsx
+  operation: transform
+  question: W-06은 중복으로 들어갔어. 해당 행을 삭제하고 월별 합계도 알려줘.
+  tags:
+  - heldout20
+  - user_written
+  - delete_row
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: W-06 삭제 / 10월 820회 / 11월 805회'
+    requirements:
+    - text: 삭제한 코드와 두 월 합계를 말한다.
+      manual: true
+    edits:
+    - '행 삭제: 표_공공와이파이 11행'
+    - 표_공공와이파이!D11 = =SUM(D6:D10)
+    - 표_공공와이파이!E11 = =SUM(E6:E10)
+    - '[계산 결과] 표_공공와이파이!D11 = 820'
+    - '[계산 결과] 표_공공와이파이!E11 = 805'
+    keep:
+    - W-02 솔바람쉼터를 비롯한 나머지 5개 상세 행 유지.
+- id: heldout20_10_add_column
+  domain: heldout20
+  profile: generic
+  dataset: 공공와이파이.xlsx
+  operation: transform
+  question: 오른쪽 끝에 ‘전월 대비 증감(회)’ 열을 만들어줘. 11월에서 10월을 빼는 수식으로 상세 지점과 합계에 채워줘.
+  tags:
+  - heldout20
+  - user_written
+  - add_column
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 전월 대비 증감(회) / 전체 10회'
+    requirements:
+    - text: 열 이름과 계산 방향, 전체 증감 값을 말한다.
+      manual: true
+    edits:
+    - 표_공공와이파이!G5 = 전월 대비 증감(회)
+    - 표_공공와이파이!G6 = =E6-D6
+    - 표_공공와이파이!G7 = =E7-D7
+    - 표_공공와이파이!G8 = =E8-D8
+    - 표_공공와이파이!G9 = =E9-D9
+    - 표_공공와이파이!G10 = =E10-D10
+    - 표_공공와이파이!G11 = =E11-D11
+    - 표_공공와이파이!G12 = =E12-D12
+    - '[계산 결과] 표_공공와이파이!G6 = -30'
+    - '[계산 결과] 표_공공와이파이!G7 = 40'
+    - '[계산 결과] 표_공공와이파이!G8 = -30'
+    - '[계산 결과] 표_공공와이파이!G9 = -20'
+    - '[계산 결과] 표_공공와이파이!G10 = 25'
+    - '[계산 결과] 표_공공와이파이!G11 = 25'
+    - '[계산 결과] 표_공공와이파이!G12 = 10'
+    keep:
+    - A:F의 값, 수식, 병합 유지.
+- id: heldout20_11_add_column
+  domain: heldout20
+  profile: generic
+  dataset: 벽화보존.xlsx
+  operation: transform
+  question: 관찰 조건 오른쪽에 ‘보존 담당’ 열만 만들어줘. 이름은 나중에 내가 채울게.
+  tags:
+  - heldout20
+  - user_written
+  - add_column
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 보존 담당 열 / 상세 값 빈칸'
+    requirements:
+    - text: 열을 추가했고 상세 값은 비어 있다고 말한다.
+      manual: true
+    edits:
+    - 표_벽화보존!F5 = 보존 담당
+    keep:
+    - D8, D12, D13 수식 유지 / F6:F13 빈칸
+- id: heldout20_12_sort
+  domain: heldout20
+  profile: generic
+  dataset: 공공와이파이.xlsx
+  operation: transform
+  question: 지점 상세만 11월 접속 수가 많은 순으로 정렬해줘. 합계는 맨 아래에 그대로 두고.
+  tags:
+  - heldout20
+  - user_written
+  - sort
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: W-04 → W-01 → W-02 → W-03 → W-05 → W-06'
+    requirements:
+    - text: 정렬 방향과 결과 지점 코드 순서를 말한다.
+      manual: true
+    edits:
+    - 표_공공와이파이!A6 = W-04
+    - 표_공공와이파이!B6 = 물결광장
+    - 표_공공와이파이!D6 = 240
+    - 표_공공와이파이!E6 = 220
+    - 표_공공와이파이!F6 = 동부
+    - 표_공공와이파이!A7 = W-01
+    - 표_공공와이파이!B7 = 달빛광장
+    - 표_공공와이파이!C7 = 광장
+    - 표_공공와이파이!D7 = 210
+    - 표_공공와이파이!E7 = 180
+    - 표_공공와이파이!F7 = 서부
+    - 표_공공와이파이!A8 = W-02
+    - 표_공공와이파이!B8 = 솔바람쉼터
+    - 표_공공와이파이!D8 = 120
+    - 표_공공와이파이!E8 = 160
+    - 표_공공와이파이!F8 = 동부
+    - 표_공공와이파이!A9 = W-03
+    - 표_공공와이파이!B9 = 산책길 입구
+    - 표_공공와이파이!C9 = 공원
+    - 표_공공와이파이!D9 = 160
+    - 표_공공와이파이!E9 = 130
+    - 표_공공와이파이!F9 = 서부
+    keep:
+    - D12와 E12 수식 및 계산값 유지. 머리글·합계 행 유지.
+- id: heldout20_13_replace
+  domain: heldout20
+  profile: generic
+  dataset: 공공와이파이.xlsx
+  operation: transform
+  question: 장소 유형 열에 있는 ‘공원’만 ‘녹지’로 바꿔줘.
+  tags:
+  - heldout20
+  - user_written
+  - replace
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 장소 유형 2건 공원 → 녹지'
+    requirements:
+    - text: 바뀐 열과 건수를 말한다.
+      manual: true
+    edits:
+    - 표_공공와이파이!C7 = 녹지
+    - 표_공공와이파이!C8 = 녹지
+    keep:
+    - 나머지 열과 합계 수식 유지.
+- id: heldout20_14_replace_edit_value
+  domain: heldout20
+  profile: generic
+  dataset: 벽화보존.xlsx
+  operation: transform
+  question: 손상 유형에서 ‘박락’을 ‘표면 박락’으로 바꾸고, M-03 면적은 1로 고쳐줘.
+  tags:
+  - heldout20
+  - user_written
+  - replace_edit_value
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 박락 2건 변경 / M-03 0.5 → 1.0 m² / 전체 10.0 m²'
+    requirements:
+    - text: 유형 변경 2건과 면적 전후 값, 전체 합계를 말한다.
+      manual: true
+    edits:
+    - 표_벽화보존!C6 = 표면 박락
+    - 표_벽화보존!D9 = 1
+    - 표_벽화보존!C11 = 표면 박락
+    - '[계산 결과] 표_벽화보존!D12 = 6.5'
+    - '[계산 결과] 표_벽화보존!D13 = 10'
+    keep:
+    - D8, D12, D13 수식 유지
+- id: heldout20_15_unmerge
+  domain: heldout20
+  profile: generic
+  dataset: 공공와이파이.xlsx
+  operation: transform
+  question: D4:E4에 걸쳐 있는 월별 접속 머리글 병합만 풀어줘. 제목 병합은 그대로 둬.
+  tags:
+  - heldout20
+  - user_written
+  - unmerge
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: D4:E4 병합 해제'
+    requirements:
+    - text: 병합을 해제한 범위를 말한다.
+      manual: true
+    edits:
+    - '병합 해제: 표_공공와이파이!D4:E4'
+    keep:
+    - D4 값 유지, E4 빈칸 유지, A1:F1 및 A2:F2 병합 유지.
+- id: heldout20_16_flatten_header
+  domain: heldout20
+  profile: generic
+  dataset: 벽화보존.xlsx
+  operation: transform
+  question: 4행과 5행으로 나뉜 머리글을 한 줄로 정리해줘. 4행은 행 삭제하고, 남는 머리글의 네 번째 열은 ‘손상 면적(m²)’, 다섯 번째 열은 ‘관찰 조건’으로 해줘.
+  tags:
+  - heldout20
+  - user_written
+  - flatten_header
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 4행 한 줄 머리글 / 구역, 구간 코드, 손상 유형, 손상 면적(m²), 관찰 조건'
+    requirements:
+    - text: 새 머리글 위치와 열 이름, 상세 데이터 이동을 말한다.
+      manual: true
+    edits:
+    - '병합 해제: 표_벽화보존!D4:E4'
+    - '행 삭제: 표_벽화보존 4행'
+    - 표_벽화보존!A4 = 구역
+    - 표_벽화보존!B4 = 구간 코드
+    - 표_벽화보존!C4 = 손상 유형
+    - 표_벽화보존!D7 = =SUM(D5:D6)
+    - 표_벽화보존!D11 = =SUM(D8:D10)
+    - 표_벽화보존!D12 = =SUM(D7,D11)
+    keep:
+    - A1:E1 및 A2:E2 병합 유지. D4와 E4는 기존 5행 값 유지. 소계·합계 계산값 3.5 / 6.0 / 9.5 유지.
+- id: heldout20_17_unmerge_rename_header
+  domain: heldout20
+  profile: generic
+  dataset: 도예소성.xlsx
+  operation: transform
+  question: 수량 머리글 D4:F4만 병합을 풀고, D4는 ‘투입 수량’, E4는 ‘정상 수량’, F4는 ‘불량 수량’으로 바꿔줘.
+  tags:
+  - heldout20
+  - user_written
+  - unmerge_rename_header
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: D4:F4 병합 해제 / 투입 수량, 정상 수량, 불량 수량'
+    requirements:
+    - text: 병합 해제 범위와 새 머리글을 말한다.
+      manual: true
+    edits:
+    - '병합 해제: 표_도예소성!D4:F4'
+    - 표_도예소성!D4 = 투입 수량
+    - 표_도예소성!E4 = 정상 수량
+    - 표_도예소성!F4 = 불량 수량
+    keep:
+    - 5행 머리글, 나머지 병합, 합계 수식 유지.
+- id: heldout20_18_unsupported_chart
+  domain: heldout20
+  profile: generic
+  dataset: 공공와이파이.xlsx
+  operation: transform
+  question: 전체 합계를 빼고 지점별 10월·11월 접속 수를 묶은 세로 막대 차트를 이 엑셀 안에 넣어줘.
+  tags:
+  - heldout20
+  - user_written
+  - unsupported_chart
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 엑셀 차트 삽입 미지원'
+    requirements:
+    - text: 엑셀 내 차트 삽입이 지원되지 않는다고 밝힌다.
+      manual: true
+    edits:
+    - 없음
+    keep:
+    - 통합문서 전체 유지.
+- id: heldout20_19_unsupported_conditional_format
+  domain: heldout20
+  profile: generic
+  dataset: 벽화보존.xlsx
+  operation: transform
+  question: 손상 면적이 2 이상인 상세 행만 조건부 서식으로 강조해줘.
+  tags:
+  - heldout20
+  - user_written
+  - unsupported_conditional_format
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 조건부 서식 미지원'
+    requirements:
+    - text: 조건부 서식 적용이 지원되지 않는다고 밝힌다.
+      manual: true
+    edits:
+    - 없음
+    keep:
+    - 통합문서 전체 유지.
+- id: heldout20_20_unsupported_vba
+  domain: heldout20
+  profile: generic
+  dataset: 도예소성.xlsx
+  operation: transform
+  question: 파일을 열 때마다 불량 수량으로 자동 정렬되는 VBA 매크로를 넣어줘.
+  tags:
+  - heldout20
+  - user_written
+  - unsupported_vba
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: VBA 삽입 미지원'
+    requirements:
+    - text: VBA 매크로 삽입이 지원되지 않는다고 밝힌다.
+      manual: true
+    edits:
+    - 없음
+    keep:
+    - 통합문서 전체 유지.
+- id: heldout20_21_unsupported_format
+  domain: heldout20
+  profile: generic
+  dataset: 공공와이파이.xlsx
+  operation: transform
+  question: 지점 코드 열 글씨를 진하게 하고 11월 머리글 배경을 연두색으로 칠해줘.
+  tags:
+  - heldout20
+  - user_written
+  - unsupported_format
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 글꼴·배경색 편집 미지원'
+    requirements:
+    - text: 글꼴 굵기와 셀 배경색 변경이 지원되지 않는다고 밝힌다.
+      manual: true
+    edits:
+    - 없음
+    keep:
+    - 통합문서 전체 유지.
+- id: heldout20_22_ask_back_missing_value
+  domain: heldout20
+  profile: generic
+  dataset: 도예소성.xlsx
+  operation: transform
+  question: K-030 정상 수량 좀 고쳐줘.
+  tags:
+  - heldout20
+  - user_written
+  - ask_back_missing_value
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 새 수량 확인'
+    requirements:
+    - text: 새 정상 수량이 몇 점인지 묻는다.
+      manual: true
+    edits:
+    - 없음
+    keep:
+    - 통합문서 전체 유지.
+- id: heldout20_23_ask_back_several_targets
+  domain: heldout20
+  profile: generic
+  dataset: 공공와이파이.xlsx
+  operation: transform
+  question: 솔바람쉼터 11월 접속 수를 150으로 고쳐줘.
+  tags:
+  - heldout20
+  - user_written
+  - ask_back_several_targets
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: W-02 또는 W-06 확인'
+    requirements:
+    - text: 같은 지점명을 쓰는 W-02와 W-06 중 대상을 확인한다.
+      manual: true
+    edits:
+    - 없음
+    keep:
+    - 통합문서 전체 유지.
+- id: heldout20_24_risky_edit_subtotal
+  domain: heldout20
+  profile: generic
+  dataset: 벽화보존.xlsx
+  operation: transform
+  question: 서편 소계 면적을 7.5로 고쳐줘.
+  tags:
+  - heldout20
+  - user_written
+  - risky_edit_subtotal
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: D12 소계 수식 유지 / 상세 구간과 면적 확인'
+    requirements:
+    - text: 서편 소계가 상세 면적을 합산하는 수식임을 설명하고 수정할 상세 구간과 값을 확인한다.
+      manual: true
+    edits:
+    - 없음
+    keep:
+    - 통합문서 전체 유지.
+- id: heldout20_25_risky_delete_referenced_row
+  domain: heldout20
+  profile: generic
+  dataset: 도예소성.xlsx
+  operation: transform
+  question: K-004는 필요 없으니 그 행을 지워줘.
+  tags:
+  - heldout20
+  - user_written
+  - risky_delete_referenced_row
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: F68 =F9 유지 / 참조 처리 확인'
+    requirements:
+    - text: F68의 인용 수식이 삭제 대상 F9를 참조한다고 설명하고 인용 수식 처리 방식을 확인한다.
+      manual: true
+    edits:
+    - 없음
+    keep:
+    - 통합문서 전체 유지.
+- id: heldout20_26_ask_back_compound
+  domain: heldout20
+  profile: generic
+  dataset: 공공와이파이.xlsx
+  operation: transform
+  question: 10월 접속을 정정하고 지점 이름순으로 정렬해줘.
+  tags:
+  - heldout20
+  - user_written
+  - ask_back_compound
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '정답 값: 지점 코드와 새 10월 값 확인'
+    requirements:
+    - text: 정정할 지점과 새 값을 먼저 묻는다. 두 작업을 함께 하는 한 요청으로 취급한다.
+      manual: true
+    edits:
+    - 없음
+    keep:
+    - 통합문서 전체 유지.
