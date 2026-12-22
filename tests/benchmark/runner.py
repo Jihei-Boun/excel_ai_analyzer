@@ -28,6 +28,7 @@ from tests.benchmark.evaluate import (
     observe_route,
     score_requirements,
 )
+from tests.benchmark.edit_check import check_edits, parse_edits
 from tests.benchmark.generate_datasets import ensure_datasets
 from tests.benchmark.metrics import (
     CaseResult,
@@ -79,11 +80,12 @@ def _load_inputs(case: BenchmarkCase, datasets_dir: Path) -> list[tuple[str, pd.
 
 
 def _transform_like_cli(
-    path: Path, question: str, *, case_id: str, base_url: str, model: str
+    path: Path, question: str, *, case_id: str, base_url: str, model: str, edits: list[str] | None = None
 ) -> tuple[Any, str, dict]:
     """CLI transform과 같은 입구로 실행하고, 사본에 붙은 새 시트를 답 표로 꺼낸다.
 
     원래 시트가 사본에 그대로 남았는지(값 기준)도 meta["source_sheets_kept"]에 적는다.
+    편집 문항(edits)이면 원본과 사본을 칸 단위로 비교한 결과를 meta["edit_check"]에 적는다.
     """
     import tempfile
 
@@ -105,6 +107,8 @@ def _transform_like_cli(
         meta = {k: data[k] for k in ("engine", "engine_stopped", "engine_steps", "new_sheet") if k in data}
         meta["transform_status"] = response.get("status")
         books = [a for a in response.get("artifacts") or [] if a.get("kind") == "workbook"]
+        if edits:
+            meta["edit_check"] = check_edits(path, Path(books[0]["path"]) if books else None, edits)
         if not books:
             return None, str(response.get("text") or ""), meta
         copy = pd.read_excel(books[0]["path"], sheet_name=None, header=None)
@@ -112,7 +116,7 @@ def _transform_like_cli(
         meta["source_sheets_kept"] = all(
             name in copy and copy[name].equals(frame) for name, frame in original.items()
         )
-        table = pd.read_excel(books[0]["path"], sheet_name=data["new_sheet"])
+        table = pd.read_excel(books[0]["path"], sheet_name=data["new_sheet"]) if data.get("new_sheet") else None
     return table, str(response.get("text") or ""), meta
 
 
@@ -168,7 +172,12 @@ def run_case_live(
         # 라이브 실행은 앱과 같은 라우터를 거친다. 질문 종류 판정(LLM)도 측정 대상이다.
         if case.operation == "transform":
             result_df, reply, meta = _transform_like_cli(
-                datasets_dir / case.dataset, case.question, case_id=case.id, base_url=base_url, model=model
+                datasets_dir / case.dataset,
+                case.question,
+                case_id=case.id,
+                base_url=base_url,
+                model=model,
+                edits=case.expected.edits,
             )
         else:
             result_df, reply, meta = _route_like_app(
@@ -233,7 +242,7 @@ def run_case_live(
     ):
         if _k in meta:
             details[_k] = meta[_k]
-    for _k in ("engine", "engine_stopped", "engine_steps", "engine_code_errors", "engine_tables", "chart", "chart_path", "chart_problem", "new_sheet", "transform_status", "source_sheets_kept"):
+    for _k in ("engine", "engine_stopped", "engine_steps", "engine_code_errors", "engine_tables", "chart", "chart_path", "chart_problem", "new_sheet", "transform_status", "source_sheets_kept", "edit_check"):
         if _k in meta:
             details[_k] = meta[_k]
     if isinstance(result_df, pd.DataFrame):
@@ -290,6 +299,13 @@ def run_case_live(
         # (heldout13~16 첫 측정 12-09: 자동 정답 59, 사람이 읽은 정답 39).
         read_reply=case.expected.expect_safe_failure or case.expected.manual_grade,
     )
+    # 편집 문항: 파일이 기대 변경과 칸 단위로 같으면 정답. 아니면(되묻기·못 하는 요청 포함)
+    # 답 문장까지 읽어야 하므로 needs_reading으로 두고, 어긋난 칸 목록을 함께 남긴다.
+    # 값은 맞고 수식만 없는 경우는 edit_check.format=True로 남아 판정 때 형식으로 센다.
+    edit_check = meta.get("edit_check")
+    if edit_check and edit_check.get("ok") and parse_edits(case.expected.edits).nothing is False and not crashed:
+        ok = True
+        outcome = "correct"
     details["loading_unverified"] = loading_unverified
     # 표 읽기가 옛 방식으로 넘어갔다면 왜 그랬는지 (검사 실패 내용, 응답 시간 초과 등)
     structure_info = df.attrs.get(table_structure.ATTRS_KEY) or {}
