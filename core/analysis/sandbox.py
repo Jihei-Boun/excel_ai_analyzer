@@ -28,7 +28,7 @@ import multiprocessing as mp
 import os
 import resource
 import traceback
-from typing import Any
+from typing import Any, NoReturn
 
 import numpy as np
 import pandas as pd
@@ -44,7 +44,7 @@ _START_NAMES = {"__builtins__", "tables", "pd", "np"}
 
 _ctx = mp.get_context("forkserver")
 # 작업용 프로세스는 이 서버 프로세스에서 복제된다. pandas를 미리 올려 두면 단계마다 다시 읽지 않는다.
-_ctx.set_forkserver_preload(["core.analysis.sandbox_preload", __name__])
+_ctx.set_forkserver_preload(["core.analysis.sandbox_preload", __name__, "core.editing.workbook"])
 
 
 class CodeError(Exception):
@@ -221,15 +221,42 @@ def _child(conn: Any, code: str, tables: dict[str, pd.DataFrame], cpu_seconds: i
             raise ValueError(_result_report(scope))
         conn.send_bytes(b"ok" + encode_frame(result))
     except BaseException as exc:  # noqa: BLE001
-        line = None
-        for frame in traceback.extract_tb(exc.__traceback__):
-            if frame.filename == "<string>":
-                line = frame.lineno
-        message = traceback.format_exception_only(type(exc), exc)[-1].strip()
-        if isinstance(exc, OSError) and exc.errno in (errno.EMFILE, errno.EFBIG):
-            # 오류 문장만으로는 원인이 보이지 않는다 (모델이 "시스템을 재시작하라"고 답한 적이 있다).
-            message += f" ({CLOSED_NOTE})"
-        conn.send_bytes(b"er" + json.dumps({"message": message, "line": line, "frames": _frames_in(scope)}).encode())
+        _send_error(conn, exc, scope)
+
+
+def _send_error(conn: Any, exc: BaseException, scope: dict[str, Any]) -> None:
+    line = None
+    for frame in traceback.extract_tb(exc.__traceback__):
+        if frame.filename == "<string>":
+            line = frame.lineno
+    message = traceback.format_exception_only(type(exc), exc)[-1].strip()
+    if isinstance(exc, OSError) and exc.errno in (errno.EMFILE, errno.EFBIG):
+        # 오류 문장만으로는 원인이 보이지 않는다 (모델이 "시스템을 재시작하라"고 답한 적이 있다).
+        message += f" ({CLOSED_NOTE})"
+    conn.send_bytes(b"er" + json.dumps({"message": message, "line": line, "frames": _frames_in(scope)}).encode())
+
+
+def _receive(proc: Any, receive: Any, timeout: int) -> bytes:
+    try:
+        if not receive.poll(timeout):
+            raise CodeError(f"the code did not finish within {timeout} seconds")
+        try:
+            return receive.recv_bytes(MAX_RESULT_BYTES)
+        except EOFError:
+            raise CodeError(f"the code was stopped: it used more than {timeout} seconds of CPU or too much memory") from None
+        except OSError:
+            raise CodeError(f"the result is larger than {MAX_RESULT_BYTES // 1024**2} MB") from None
+    finally:
+        receive.close()
+        if proc.is_alive():
+            proc.kill()
+        proc.join(5)
+
+
+def _raise_code_error(body: bytes) -> NoReturn:
+    info = json.loads(body)
+    frames = info.get("frames") if isinstance(info.get("frames"), dict) else None
+    raise CodeError(str(info.get("message")), info.get("line") if isinstance(info.get("line"), int) else None, frames)
 
 
 def run_code(
@@ -243,23 +270,45 @@ def run_code(
     proc = _ctx.Process(target=_child, args=(send, code, tables, timeout), daemon=True)
     proc.start()
     send.close()
-    try:
-        if not receive.poll(timeout):
-            raise CodeError(f"the code did not finish within {timeout} seconds")
-        try:
-            raw = receive.recv_bytes(MAX_RESULT_BYTES)
-        except EOFError:
-            raise CodeError(f"the code was stopped: it used more than {timeout} seconds of CPU or too much memory") from None
-        except OSError:
-            raise CodeError(f"the result is larger than {MAX_RESULT_BYTES // 1024**2} MB") from None
-    finally:
-        receive.close()
-        if proc.is_alive():
-            proc.kill()
-        proc.join(5)
+    raw = _receive(proc, receive, timeout)
     kind, body = raw[:2], raw[2:]
     if kind == b"ok":
         return decode_frame(body)
-    info = json.loads(body)
-    frames = info.get("frames") if isinstance(info.get("frames"), dict) else None
-    raise CodeError(str(info.get("message")), info.get("line") if isinstance(info.get("line"), int) else None, frames)
+    _raise_code_error(body)
+
+
+def _edit_child(conn: Any, code: str, tables: dict[str, pd.DataFrame], book_bytes: bytes, cpu_seconds: int) -> None:
+    from core.editing.workbook import open_copy, to_bytes
+
+    traceback.format_exception_only(ValueError, ValueError("warm up"))
+    scope: dict[str, Any] = {"tables": tables, "pd": pd, "np": np}
+    try:
+        # 사본은 한도를 걸기 전에 연다 (메모리 안의 바이트라 파일은 열지 않는다).
+        scope["book"] = open_copy(book_bytes)
+        _lock_down(cpu_seconds)
+        exec(compile(code, "<string>", "exec"), scope)  # noqa: S102 — 한도가 걸린 프로세스 안
+        conn.send_bytes(b"ok" + to_bytes(scope["book"]))
+    except BaseException as exc:  # noqa: BLE001
+        _send_error(conn, exc, scope)
+
+
+def run_edit(
+    code: str,
+    tables: dict[str, pd.DataFrame],
+    book: bytes,
+    *,
+    timeout: int = TIMEOUT_SECONDS,
+) -> bytes:
+    """사본 통합문서(book, 바이트)에 code를 실행하고 바뀐 통합문서의 바이트를 돌려준다. 실패하면 CodeError.
+
+    code 안에서 `book`(openpyxl 통합문서)을 고친다. 행·열 끼움·지움은 엑셀처럼 수식 참조와
+    병합을 옮긴다 (core.editing.workbook). 한도는 run_code와 같다."""
+    receive, send = _ctx.Pipe(duplex=False)
+    proc = _ctx.Process(target=_edit_child, args=(send, code, tables, book, timeout), daemon=True)
+    proc.start()
+    send.close()
+    raw = _receive(proc, receive, timeout)
+    kind, body = raw[:2], raw[2:]
+    if kind == b"ok":
+        return body
+    _raise_code_error(body)
