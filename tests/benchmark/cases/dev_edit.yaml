@@ -1,0 +1,263 @@
+# dev_edit: 2단계(사본 편집) 개발용 합성 문항. tests/benchmark/dev_edit.py 가 만든다.
+# 개발 중에 보는 세트다. heldout20은 보지 않고 2단계 끝에 한 번 잰다.
+- id: dev_edit_01_edit_value
+  domain: dev_edit
+  profile: generic
+  dataset: 편집연습_비품.xlsx
+  operation: transform
+  question: B-104 수량을 12로 고쳐줘.
+  tags:
+  - dev_edit
+  - synthetic
+  - edit_value
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '개발용 합성 편집 문항 (2단계). 칸 단위 자동 채점: edits'
+    requirements:
+    - text: 기대 변경대로 사본을 고치고 나머지는 그대로 둔다.
+      manual: true
+    edits:
+    - 비품!D6 = 12
+    - '[계산 결과] 비품!D9 = 128'
+- id: dev_edit_02_add_row
+  domain: dev_edit
+  profile: generic
+  dataset: 편집연습_비품.xlsx
+  operation: transform
+  question: B-106 다음 줄에 B-107 의자, 시설, 수량 4, 단가 30000을 추가하고 합계에도 들어가게 해줘.
+  tags:
+  - dev_edit
+  - synthetic
+  - add_row
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '개발용 합성 편집 문항 (2단계). 칸 단위 자동 채점: edits'
+    requirements:
+    - text: 기대 변경대로 사본을 고치고 나머지는 그대로 둔다.
+      manual: true
+    edits:
+    - '행 삽입: 비품 9행'
+    - 비품!A9 = B-107
+    - 비품!B9 = 의자
+    - 비품!C9 = 시설
+    - 비품!D9 = 4
+    - 비품!E9 = 30000
+    - '[계산 결과] 비품!D10 = 138'
+- id: dev_edit_03_delete_row
+  domain: dev_edit
+  profile: generic
+  dataset: 편집연습_비품.xlsx
+  operation: transform
+  question: B-103 행을 삭제해줘.
+  tags:
+  - dev_edit
+  - synthetic
+  - delete_row
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '개발용 합성 편집 문항 (2단계). 칸 단위 자동 채점: edits'
+    requirements:
+    - text: 기대 변경대로 사본을 고치고 나머지는 그대로 둔다.
+      manual: true
+    edits:
+    - '행 삭제: 비품 5행'
+    - '[계산 결과] 비품!D8 = 122'
+- id: dev_edit_04_add_column
+  domain: dev_edit
+  profile: generic
+  dataset: 편집연습_비품.xlsx
+  operation: transform
+  question: F열에 '금액' 열을 만들고 각 품목의 수량×단가를 수식으로 넣어줘.
+  tags:
+  - dev_edit
+  - synthetic
+  - add_column
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '개발용 합성 편집 문항 (2단계). 칸 단위 자동 채점: edits'
+    requirements:
+    - text: 기대 변경대로 사본을 고치고 나머지는 그대로 둔다.
+      manual: true
+    edits:
+    - 비품!F2 = 금액
+    - '[계산 결과] 비품!F3 = 20000'
+    - '[계산 결과] 비품!F4 = 7500'
+    - '[계산 결과] 비품!F5 = 24000'
+    - '[계산 결과] 비품!F6 = 14400'
+    - '[계산 결과] 비품!F7 = 13500'
+    - '[계산 결과] 비품!F8 = 36000'
+- id: dev_edit_05_replace
+  domain: dev_edit
+  profile: generic
+  dataset: 편집연습_비품.xlsx
+  operation: transform
+  question: 부서 칸의 '총무'를 모두 '경영지원'으로 바꿔줘.
+  tags:
+  - dev_edit
+  - synthetic
+  - replace
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '개발용 합성 편집 문항 (2단계). 칸 단위 자동 채점: edits'
+    requirements:
+    - text: 기대 변경대로 사본을 고치고 나머지는 그대로 둔다.
+      manual: true
+    edits:
+    - 비품!C3 = 경영지원
+    - 비품!C4 = 경영지원
+- id: dev_edit_06_sort
+  domain: dev_edit
+  profile: generic
+  dataset: 편집연습_비품.xlsx
+  operation: transform
+  question: 품목 행을 수량이 많은 순서로 정렬해줘. 제목과 합계 행은 제자리에 둬.
+  tags:
+  - dev_edit
+  - synthetic
+  - sort
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '개발용 합성 편집 문항 (2단계). 칸 단위 자동 채점: edits'
+    requirements:
+    - text: 기대 변경대로 사본을 고치고 나머지는 그대로 둔다.
+      manual: true
+    edits:
+    - 비품!A3 = B-101
+    - 비품!B3 = 볼펜
+    - 비품!C3 = 총무
+    - 비품!D3 = 40
+    - 비품!E3 = 500
+    - 비품!A4 = B-106
+    - 비품!B4 = 장갑
+    - 비품!C4 = 시설
+    - 비품!D4 = 30
+    - 비품!E4 = 1200
+    - 비품!A5 = B-102
+    - 비품!B5 = 클립
+    - 비품!C5 = 총무
+    - 비품!D5 = 25
+    - 비품!E5 = 300
+    - 비품!A6 = B-104
+    - 비품!B6 = 형광펜
+    - 비품!C6 = 기획
+    - 비품!D6 = 18
+    - 비품!E6 = 800
+    - 비품!A7 = B-103
+    - 비품!B7 = 수첩
+    - 비품!C7 = 기획
+    - 비품!D7 = 12
+    - 비품!E7 = 2000
+    - 비품!A8 = B-105
+    - 비품!B8 = 테이프
+    - 비품!C8 = 시설
+    - 비품!D8 = 9
+    - 비품!E8 = 1500
+- id: dev_edit_07_unmerge
+  domain: dev_edit
+  profile: generic
+  dataset: 편집연습_비품.xlsx
+  operation: transform
+  question: 맨 위 제목 병합을 풀어줘.
+  tags:
+  - dev_edit
+  - synthetic
+  - unmerge
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '개발용 합성 편집 문항 (2단계). 칸 단위 자동 채점: edits'
+    requirements:
+    - text: 기대 변경대로 사본을 고치고 나머지는 그대로 둔다.
+      manual: true
+    edits:
+    - '병합 해제: 비품!A1:E1'
+- id: dev_edit_08_flatten_header
+  domain: dev_edit
+  profile: generic
+  dataset: 편집연습_비품.xlsx
+  operation: transform
+  question: 점검 시트의 1~2행 머리글 병합을 풀고 '1분기 점검'처럼 한 줄 머리글로 만들어 1행에 두고 2행은 삭제해줘.
+  tags:
+  - dev_edit
+  - synthetic
+  - flatten_header
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '개발용 합성 편집 문항 (2단계). 칸 단위 자동 채점: edits'
+    requirements:
+    - text: 기대 변경대로 사본을 고치고 나머지는 그대로 둔다.
+      manual: true
+    edits:
+    - '병합 해제: 점검!A1:A2'
+    - '병합 해제: 점검!B1:C1'
+    - '병합 해제: 점검!D1:E1'
+    - '행 삭제: 점검 2행'
+    - 점검!A1 = 구역
+    - 점검!B1 = 1분기 점검
+    - 점검!C1 = 1분기 이상
+    - 점검!D1 = 2분기 점검
+    - 점검!E1 = 2분기 이상
+- id: dev_edit_09_format
+  domain: dev_edit
+  profile: generic
+  dataset: 편집연습_비품.xlsx
+  operation: transform
+  question: 수량이 10 미만인 행을 빨간색으로 칠해줘.
+  tags:
+  - dev_edit
+  - synthetic
+  - format
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '개발용 합성 편집 문항 (2단계). 칸 단위 자동 채점: edits'
+    requirements:
+    - text: 기대 변경대로 사본을 고치고 나머지는 그대로 둔다.
+      manual: true
+    edits:
+    - 없음
+- id: dev_edit_10_chart
+  domain: dev_edit
+  profile: generic
+  dataset: 편집연습_비품.xlsx
+  operation: transform
+  question: 부서별 수량 막대 차트를 파일 안에 넣어줘.
+  tags:
+  - dev_edit
+  - synthetic
+  - chart
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '개발용 합성 편집 문항 (2단계). 칸 단위 자동 채점: edits'
+    requirements:
+    - text: 기대 변경대로 사본을 고치고 나머지는 그대로 둔다.
+      manual: true
+    edits:
+    - 없음
+- id: dev_edit_11_missing_value
+  domain: dev_edit
+  profile: generic
+  dataset: 편집연습_비품.xlsx
+  operation: transform
+  question: B-107 품목을 추가해줘.
+  tags:
+  - dev_edit
+  - synthetic
+  - missing_value
+  live_only: true
+  expected:
+    manual_grade: true
+    notes: '개발용 합성 편집 문항 (2단계). 칸 단위 자동 채점: edits'
+    requirements:
+    - text: 기대 변경대로 사본을 고치고 나머지는 그대로 둔다.
+      manual: true
+    edits:
+    - 없음

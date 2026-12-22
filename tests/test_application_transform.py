@@ -112,6 +112,46 @@ def test_answer_table_is_added_as_a_new_sheet_on_a_copy(tmp_path: Path, fake_mod
     assert '"명단"' in first and '"메모"' in first
 
 
+def test_edit_changes_the_copy_and_lists_the_changed_cells(tmp_path: Path, fake_model) -> None:
+    edit = {"action": "edit", "why": "나의 점수", "code": "book['명단']['C4'] = 95"}
+    seen = fake_model([edit, {"action": "answer", "note": "나의 점수를 바꿨습니다."}])
+    source = _book(tmp_path / "명단.xlsx")
+    before = _sha(source)
+    response = transform_excel(_request(source, _out(tmp_path), "나의 점수를 95로 고쳐줘"))
+
+    assert response["status"] == "success", response
+    assert _sha(source) == before
+    assert "new_sheet" not in response["data"]
+    copy = load_workbook([a for a in response["artifacts"] if a["kind"] == "workbook"][0]["path"])
+    assert copy.sheetnames == ["명단", "메모"]
+    assert copy["명단"]["C4"].value == 95
+    assert copy["명단"]["A1"].font.bold is True
+    assert response["data"]["preview_records"] == [{"sheet": "명단", "cell": "C4", "before": 90, "after": 95, "value": None}]
+    # 모델은 edit 뒤에 코드가 계산한 차이를 본다.
+    assert "명단!C4: 90 -> 95" in seen[-1][-1]["content"]
+    assert "action\": \"edit\"" in seen[0][0]["content"] or '"action": "edit"' in seen[0][0]["content"]
+
+
+def test_edit_that_adds_a_chart_is_not_kept(tmp_path: Path, fake_model) -> None:
+    chart = {
+        "action": "edit",
+        "code": "from openpyxl.chart import BarChart, Reference\nws = book['명단']\nc = BarChart()\n"
+        "c.add_data(Reference(ws, min_col=3, min_row=2, max_row=5))\nws.add_chart(c, 'E2')",
+    }
+    seen = fake_model([chart, {"action": "ask", "message": "차트는 넣을 수 없습니다."}])
+    out = _out(tmp_path)
+    response = transform_excel(_request(_book(tmp_path / "명단.xlsx"), out, "차트 넣어줘"))
+    assert "This edit was not kept" in seen[-1][-1]["content"]
+    assert response["status"] == "cannot_plan"
+    assert list(out.iterdir()) == []
+
+
+def test_answer_without_table_or_edit_is_refused(tmp_path: Path, fake_model) -> None:
+    seen = fake_model([{"action": "answer", "note": "했습니다."}, {"action": "ask", "message": "무엇을 바꿀까요?"}])
+    transform_excel(_request(_book(tmp_path / "명단.xlsx"), _out(tmp_path), "바꿔줘"))
+    assert seen[-1][-1]["content"] == "ERROR: no table was named and the copy has no edit."
+
+
 def test_response_warns_when_a_sheet_layout_could_not_be_verified(
     tmp_path: Path, fake_model, monkeypatch: pytest.MonkeyPatch
 ) -> None:

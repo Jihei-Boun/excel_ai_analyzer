@@ -130,3 +130,21 @@ def test_to_bytes_round_trip():
     book["물품"]["C3"] = 11
     again = openpyxl.load_workbook(io.BytesIO(to_bytes(book)))
     assert again["물품"]["C3"].value == 11
+
+
+def test_to_bytes_works_without_calculation_properties():
+    """calcPr가 없는 통합문서(다른 프로그램이 만든 파일)도 저장되고, 열 때 다시 계산하도록 표시된다."""
+    import re
+    import zipfile
+
+    src, out = io.BytesIO(_book()), io.BytesIO()
+    with zipfile.ZipFile(src) as zin, zipfile.ZipFile(out, "w") as zout:
+        for item in zin.infolist():
+            data = zin.read(item.filename)
+            if item.filename == "xl/workbook.xml":
+                data = re.sub(rb"<calcPr[^>]*/>", b"", data)
+            zout.writestr(item, data)
+    book = open_copy(out.getvalue())
+    assert book.calculation is None
+    again = openpyxl.load_workbook(io.BytesIO(to_bytes(book)))
+    assert again.calculation.fullCalcOnLoad is True

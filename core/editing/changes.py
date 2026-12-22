@@ -11,8 +11,8 @@ The list shown to the user and to the model comes from here, not from the model'
    - a new formula error (#REF!, #DIV/0! ...) that was not there before;
    - a chart, image, conditional format or data validation that was added;
    - a pivot table, image, macro, comment or external link of the original that is gone.
-   Style changes (font, fill, border) are reported, not blocked: copying a neighbour's style
-   onto an inserted row is a correct edit.
+   - a font, fill or border that changed on a cell of the original: formatting is outside the
+     tool's scope (user decision 2026-12-22). Cells of inserted rows are not compared.
 
 The checks only state what is inconsistent; they never propose the edit to make.
 """
@@ -66,6 +66,8 @@ class Changes:
         out = [f"new formula error {e['error']} in {e['sheet']}!{e['cell']}" for e in self.new_errors]
         out += [f"{x} was added (this tool cannot add it)" for x in self.added_features]
         out += [f"{x} of the original is gone from the copy" for x in self.lost_parts]
+        if self.style_changes:
+            out.append(f"font, fill or border changed in {len(self.style_changes)} cells (this tool cannot change formatting)")
         return out
 
     @property
@@ -262,7 +264,7 @@ def describe(changes: Changes, limit: int = 30) -> str:
     """모델에게 보여 줄 사실. 무엇을 하라고 하지 않는다."""
     lines = []
     if changes.empty:
-        lines.append("The copy is unchanged: no cell, row, column, merge or sheet differs from the original.")
+        lines.append("No cell value, row, column, merge or sheet differs from the original.")
     else:
         lines.append(f"Cells that differ from the original: {len(changes.cells)}.")
         for item in changes.cells[:limit]:
@@ -288,8 +290,6 @@ def describe(changes: Changes, limit: int = 30) -> str:
             lines += [f"- {f['sheet']}!{f['cell']}: {f['before']!r} -> {f['after']!r}" for f in changes.followed[:limit]]
     else:
         lines.append("Formulas were not recalculated (LibreOffice is not available), so formula values are unknown.")
-    if changes.style_changes:
-        lines.append(f"Cells whose font, fill or border changed: {len(changes.style_changes)}.")
     if changes.problems:
         lines.append("Problems: " + "; ".join(changes.problems) + ".")
     return "\n".join(lines)

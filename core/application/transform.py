@@ -1,8 +1,9 @@
 """operation "transform": 질문대로 엑셀을 바꾼 사본을 만든다 (계약 1.0).
 
-새 엔진(core.answer.ask)이 통합 문서의 시트들을 표로 받아 결과 표를 만들고, 여기서는 그 표를
-원본 사본에 새 시트로 붙여 저장하기만 한다. 어떤 행·열을 뽑을지, 병합 셀을 어떻게 채울지는
-모델이 정한다. 원본 파일은 바꾸지 않고, 기존 시트의 서식도 그대로 둔다.
+새 엔진(core.answer.ask)이 통합 문서의 시트들을 표로 받고, 원본 바이트도 받는다.
+- 모델이 edit로 사본을 고쳤으면 그 사본을 저장한다. 결과 표는 코드가 계산한 바뀐 칸 목록이다.
+- 모델이 답 표를 냈으면 그 표를 (고친) 사본에 새 시트로 붙인다.
+무엇을 고칠지, 어떤 행·열을 뽑을지는 모델이 정한다. 원본 파일은 바꾸지 않는다.
 
 요청: {"contract_version": "1.0", "request_id", "operation": "transform", "source": {"path"},
        "user_prompt", "model": {"base_url", "name"}, "timeout_seconds", "output_directory", "policies"}
@@ -152,17 +153,19 @@ def _transform(request: dict[str, Any], *, started: float):
     except Exception as exc:
         raise ContractError("invalid_file", f"Could not read workbook: {source.name}.", stage="file_loading") from exc
     model = request["model"]
-    answer = ask(tables, request["prompt"], model=model.name, base_url=model.base_url)
+    answer = ask(tables, request["prompt"], model=model.name, base_url=model.base_url, book=source.read_bytes())
     workbook = None
     data_extra: dict[str, Any] = {"operation": OPERATION, "source_sheets": sheet_names}
-    if answer.table is not None:
-        title = sheet_title(str(answer.meta.get("answer_table") or ""), sheet_names)
-        payload = workbook_with_sheet(source, answer.table, title)
+    payload = answer.book
+    if answer.table is not None and answer.meta.get("answer_table"):
+        title = sheet_title(str(answer.meta["answer_table"]), sheet_names)
+        payload = workbook_with_sheet(payload if payload is not None else source, answer.table, title)
+        data_extra["new_sheet"] = title
+    if payload is not None:
         filename = f"{sanitize_request_dirname(request['request_id'])}_transformed.xlsx"
         workbook = write_bytes_artifact(
             request["output_dir"], filename, payload, kind="workbook", artifact_id="transformed-workbook"
         )
-        data_extra["new_sheet"] = title
     return answer_response(
         request_id=request["request_id"],
         answer=answer,
@@ -185,11 +188,12 @@ def sheet_title(name: str, existing: list[str]) -> str:
     return title
 
 
-def workbook_with_sheet(source: Path, table: pd.DataFrame, title: str) -> bytes:
-    """원본 통합 문서를 그대로 열어 맨 뒤에 결과 시트를 붙인 사본의 바이트. 원본 파일은 쓰지 않는다."""
+def workbook_with_sheet(source: Path | bytes, table: pd.DataFrame, title: str) -> bytes:
+    """통합 문서(원본 파일 또는 고친 사본의 바이트)를 열어 맨 뒤에 결과 시트를 붙인 사본의 바이트.
+    원본 파일은 쓰지 않는다."""
     from openpyxl import load_workbook
 
-    book = load_workbook(source)
+    book = load_workbook(io.BytesIO(source) if isinstance(source, bytes) else source)
     sheet = book.create_sheet(title)
     sheet.append([_cell(c) for c in table.columns])
     for row in table.itertuples(index=False):

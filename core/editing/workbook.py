@@ -19,6 +19,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 
 from openpyxl import Workbook, load_workbook
 from openpyxl.drawing.spreadsheet_drawing import SpreadsheetDrawing
+from openpyxl.workbook.properties import CalcProperties
 from openpyxl.worksheet._writer import WorksheetWriter
 from openpyxl.worksheet.formula import ArrayFormula
 from openpyxl.worksheet.worksheet import Worksheet
@@ -62,6 +63,10 @@ def to_bytes(book: Workbook) -> bytes:
     openpyxl의 save는 시트마다 임시 파일을 만들어 쓴 뒤 zip에 넣는다. 격리 프로세스는 새 파일을
     열 수 없으므로, 시트 XML을 메모리에 쓰는 것만 다른 같은 저장 과정을 쓴다."""
     out = io.BytesIO()
+    # openpyxl은 수식의 저장된 값을 남기지 않는다. 엑셀이 열 때 모든 수식을 다시 계산하게 한다.
+    if book.calculation is None:  # 계산 설정(calcPr)이 없는 통합문서
+        book.calculation = CalcProperties()
+    book.calculation.fullCalcOnLoad = True
     archive = ZipFile(out, "w", ZIP_DEFLATED, allowZip64=True)
     book.properties.modified = dt.datetime.now(tz=dt.timezone.utc).replace(tzinfo=None)
     _MemoryWriter(book, archive).save()

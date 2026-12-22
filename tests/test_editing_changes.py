@@ -41,7 +41,7 @@ def test_unchanged_copy_is_empty():
     original, edited, moves = _edit("pass\n")
     changes = compare(original, edited, moves)
     assert changes.empty and not changes.problems
-    assert describe(changes).startswith("The copy is unchanged")
+    assert describe(changes).startswith("No cell value, row, column, merge or sheet differs")
 
 
 def test_value_edit_is_listed():
@@ -75,13 +75,14 @@ def test_deleting_referenced_rows_is_a_problem():
     assert changes.problems == ["new formula error #REF! in 물품!C3"]
 
 
-def test_unmerge_and_style_change_are_reported_not_blocked():
+def test_unmerge_is_listed_and_a_style_change_is_a_problem():
     code = "from openpyxl.styles import Font\nws = book['물품']\nws.unmerge_cells('A1:C1')\nws['A2'].font = Font(bold=True)\n"
     original, edited, moves = _edit(code)
     changes = compare(original, edited, moves)
     assert changes.merges_removed == ["물품!A1:C1"]
     assert changes.style_changes == ["물품!A2"]
-    assert not changes.problems
+    assert changes.problems == ["font, fill or border changed in 1 cells (this tool cannot change formatting)"]
+    assert "Merges removed: 물품!A1:C1." in describe(changes)
 
 
 def test_added_chart_is_a_problem():
