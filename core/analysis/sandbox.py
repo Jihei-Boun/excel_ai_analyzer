@@ -278,7 +278,7 @@ def run_code(
 
 
 def _edit_child(conn: Any, code: str, tables: dict[str, pd.DataFrame], book_bytes: bytes, cpu_seconds: int) -> None:
-    from core.editing.workbook import open_copy, to_bytes
+    from core.editing.workbook import moves, open_copy, to_bytes
 
     traceback.format_exception_only(ValueError, ValueError("warm up"))
     scope: dict[str, Any] = {"tables": tables, "pd": pd, "np": np}
@@ -287,7 +287,9 @@ def _edit_child(conn: Any, code: str, tables: dict[str, pd.DataFrame], book_byte
         scope["book"] = open_copy(book_bytes)
         _lock_down(cpu_seconds)
         exec(compile(code, "<string>", "exec"), scope)  # noqa: S102 — 한도가 걸린 프로세스 안
-        conn.send_bytes(b"ok" + to_bytes(scope["book"]))
+        book = to_bytes(scope["book"])
+        head = json.dumps(moves(scope["book"]), ensure_ascii=False).encode()
+        conn.send_bytes(b"ok" + len(head).to_bytes(4, "big") + head + book)
     except BaseException as exc:  # noqa: BLE001
         _send_error(conn, exc, scope)
 
@@ -298,8 +300,9 @@ def run_edit(
     book: bytes,
     *,
     timeout: int = TIMEOUT_SECONDS,
-) -> bytes:
-    """사본 통합문서(book, 바이트)에 code를 실행하고 바뀐 통합문서의 바이트를 돌려준다. 실패하면 CodeError.
+) -> tuple[bytes, list[dict[str, Any]]]:
+    """사본 통합문서(book, 바이트)에 code를 실행하고 (바뀐 통합문서의 바이트, 행·열 끼움·지움 기록)을
+    돌려준다. 실패하면 CodeError.
 
     code 안에서 `book`(openpyxl 통합문서)을 고친다. 행·열 끼움·지움은 엑셀처럼 수식 참조와
     병합을 옮긴다 (core.editing.workbook). 한도는 run_code와 같다."""
@@ -310,5 +313,6 @@ def run_edit(
     raw = _receive(proc, receive, timeout)
     kind, body = raw[:2], raw[2:]
     if kind == b"ok":
-        return body
+        size = int.from_bytes(body[:4], "big")
+        return body[4 + size :], json.loads(body[4 : 4 + size])
     _raise_code_error(body)

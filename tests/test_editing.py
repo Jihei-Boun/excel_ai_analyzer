@@ -105,7 +105,8 @@ def test_run_edit_in_sandbox_returns_edited_copy():
         "ws['C7'] = '=SUM(C3:C6)'\n"
     )
     original = _book()
-    edited = sandbox.run_edit(code, {"표": pd.DataFrame({"a": [1]})}, original)
+    edited, moves = sandbox.run_edit(code, {"표": pd.DataFrame({"a": [1]})}, original)
+    assert moves == [{"sheet": "물품", "axis": "row", "at": 6, "count": 1}]
     ws = openpyxl.load_workbook(io.BytesIO(edited))["물품"]
     assert [ws.cell(6, c).value for c in (1, 2, 3)] == ["K-4", "지우개", 5]
     assert ws["C7"].value == "=SUM(C3:C6)"

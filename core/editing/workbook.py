@@ -37,6 +37,7 @@ _MOVES = {
 def open_copy(data: bytes) -> Workbook:
     """바이트로 받은 통합문서를 열고, 시트마다 엑셀처럼 움직이는 행·열 함수를 단다."""
     book = load_workbook(io.BytesIO(data))
+    book._excel_moves = []  # 행·열 끼움·지움 기록 (moves()로 읽는다)
     for sheet in book.worksheets:
         excel_like(sheet)
     original_create = book.create_sheet
@@ -48,6 +49,11 @@ def open_copy(data: bytes) -> Workbook:
 
     book.create_sheet = create_sheet  # 모델이 새로 만든 시트도 같은 동작
     return book
+
+
+def moves(book: Workbook) -> list[dict[str, Any]]:
+    """open_copy 이후 한 행·열 끼움·지움을 순서대로: {"sheet", "axis": "row"|"col", "at", "count"(+끼움, -지움)}."""
+    return list(getattr(book, "_excel_moves", []))
 
 
 def to_bytes(book: Workbook) -> bytes:
@@ -91,6 +97,8 @@ def _moving(sheet: Worksheet, original: Any, axis: str, sign: int):
             sheet.unmerge_cells(coord)
         original(idx, amount)
         book = sheet.parent
+        if hasattr(book, "_excel_moves"):
+            book._excel_moves.append({"sheet": sheet.title, "axis": axis, "at": idx, "count": count})
         for other in book.worksheets:
             _shift_cells(other, sheet.title, axis, idx, count)
         for coord in merges:
