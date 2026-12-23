@@ -5,6 +5,10 @@
 - 모델이 답 표를 냈으면 그 표를 (고친) 사본에 새 시트로 붙인다.
 무엇을 고칠지, 어떤 행·열을 뽑을지는 모델이 정한다. 원본 파일은 바꾸지 않는다.
 
+응답 data.changes (편집했을 때만): 코드가 원본과 사본을 비교한 차이 (core.editing.changes).
+계약 버전은 1.0 그대로이고 칸만 더한다 (2026-12-22 결정: 1.0을 쓰는 쪽이 깨지지 않게).
+warnings는 사실만 알린다: 다시 계산하지 못함, 칸 목록이 잘림, 사본의 수식 칸에 저장된 값이 없음.
+
 요청: {"contract_version": "1.0", "request_id", "operation": "transform", "source": {"path"},
        "user_prompt", "model": {"base_url", "name"}, "timeout_seconds", "output_directory", "policies"}
 결과: output_directory/<request_id>_transformed.xlsx (kind "workbook") + 결과 표 (result.xlsx)
@@ -31,7 +35,13 @@ from core.application.artifacts import (
     sha256_file,
     write_bytes_artifact,
 )
-from core.application.contracts import CONTRACT_VERSION, DEFAULT_TIMEOUT_SECONDS, ContractError, error_response
+from core.application.contracts import (
+    CONTRACT_VERSION,
+    DEFAULT_TIMEOUT_SECONDS,
+    ContractError,
+    WarningItem,
+    error_response,
+)
 from core.application.headless import (
     _elapsed_ms,
     _exception_response,
@@ -156,6 +166,11 @@ def _transform(request: dict[str, Any], *, started: float):
     answer = ask(tables, request["prompt"], model=model.name, base_url=model.base_url, book=source.read_bytes())
     workbook = None
     data_extra: dict[str, Any] = {"operation": OPERATION, "source_sheets": sheet_names}
+    warnings = table_structure_warnings(tables)
+    changes = answer.meta.get("changes") if answer.book is not None else None
+    if isinstance(changes, dict):
+        data_extra["changes"] = public_changes(changes)
+        warnings += change_warnings(changes)
     payload = answer.book
     if answer.table is not None and answer.meta.get("answer_table"):
         title = sheet_title(str(answer.meta["answer_table"]), sheet_names)
@@ -166,15 +181,74 @@ def _transform(request: dict[str, Any], *, started: float):
         workbook = write_bytes_artifact(
             request["output_dir"], filename, payload, kind="workbook", artifact_id="transformed-workbook"
         )
+        if has_formulas(payload):
+            warnings.append(_FORMULA_VALUES_NOT_STORED)
     return answer_response(
         request_id=request["request_id"],
         answer=answer,
         dest_dir=request["output_dir"],
         elapsed_ms=_elapsed_ms(started),
-        warnings=table_structure_warnings(tables),
+        warnings=warnings,
         data_extra=data_extra,
         workbook=workbook,
     )
+
+
+# 받아들인 사본에는 막는 사실(problems)과 서식 변경이 늘 없으므로 응답에서 뺀다.
+_INTERNAL_CHANGE_KEYS = frozenset({"problems", "style_changes"})
+_FORMULA_VALUES_NOT_STORED = WarningItem(
+    code="formula_values_not_stored",
+    message=(
+        "Formula cells in the transformed workbook have no stored values. Excel recalculates them "
+        "when the file is opened; tools that read stored values see them as empty."
+    ),
+    stage="output",
+)
+
+
+def public_changes(changes: dict[str, Any]) -> dict[str, Any]:
+    """응답 data.changes: 코드가 계산한 차이에서 내부용 칸만 뺀다."""
+    return {key: value for key, value in changes.items() if key not in _INTERNAL_CHANGE_KEYS}
+
+
+def change_warnings(changes: dict[str, Any]) -> list[WarningItem]:
+    warnings = []
+    if not changes.get("recalculated"):
+        warnings.append(
+            WarningItem(
+                code="recalc_unavailable",
+                message=(
+                    "The copy was not recalculated (LibreOffice is not available): formula values that "
+                    "followed the edit are not listed in data.changes."
+                ),
+                stage="output",
+            )
+        )
+    if changes.get("truncated"):
+        warnings.append(
+            WarningItem(
+                code="changes_truncated",
+                message=f"data.changes lists {len(changes.get('cells') or [])} of {changes.get('count')} changed cells.",
+                stage="output",
+            )
+        )
+    return warnings
+
+
+def has_formulas(book: bytes) -> bool:
+    """openpyxl로 저장한 사본은 수식 칸의 값을 남기지 않는다. 수식이 하나라도 있는지만 본다."""
+    from openpyxl import load_workbook
+
+    workbook = load_workbook(io.BytesIO(book), read_only=True)
+    try:
+        return any(
+            isinstance(value, str) and value.startswith("=")
+            for sheet in workbook.worksheets
+            for row in sheet.iter_rows(values_only=True)
+            for value in row
+        )
+    finally:
+        workbook.close()
 
 
 def sheet_title(name: str, existing: list[str]) -> str:
