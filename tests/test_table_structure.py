@@ -508,3 +508,18 @@ def test_a_total_is_accepted_when_every_number_is_zero(tmp_path) -> None:
     wb.save(path)
     raw, _ = ts.read_with_llm(path, 0, ask=_ask(_answer([1], "A", "B", (2, 4), [(4, "total")])))
     assert raw["항목"].tolist() == ["가", "나"]
+
+
+def test_breakdown_rows_that_repeat_the_sum_are_excluded(tmp_path) -> None:
+    special = [(5, "breakdown"), (6, "breakdown"), (7, "total")]
+    raw, info = ts.read_with_llm(_repeated_total(tmp_path), 0, ask=_ask(_answer([1], "A", "D", (2, 7), special)))
+    assert raw["배정"].tolist() == [100, 200, 300]
+    assert info["excluded_rows"] == {"total": [7], "breakdown": [5, 6]}
+    assert "총액을 다시 나눈 줄 2행(원본 5~7행)" in ts.notice(info)[1]
+
+
+@pytest.mark.parametrize("special", [[(5, "breakdown"), (7, "total")], [(4, "breakdown"), (5, "breakdown"), (6, "breakdown")]])
+def test_breakdown_rows_that_do_not_repeat_the_sum_are_rejected(tmp_path, special) -> None:
+    """A record must not disappear because it was called a breakdown."""
+    with pytest.raises(ts.StructureError, match="does_not_add_up"):
+        ts.read_with_llm(_repeated_total(tmp_path), 0, ask=_ask(_answer([1], "A", "D", (2, 7), special)))

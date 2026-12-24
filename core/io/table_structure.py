@@ -9,6 +9,7 @@ any correct reading:
 - columns outside the table hold no numbers inside the table rows
 - a row called a subtotal or total equals the sum or mean of the rows it covers
   in at least one numeric column
+- rows called a breakdown together equal the sum of the records above them
 - a group label row has exactly one non-empty cell
 - a blank row is empty
 - every column that holds data gets a non-empty name
@@ -49,7 +50,7 @@ FULL_SHEET_ROWS = HEAD_ROWS + TAIL_ROWS
 MAX_COLUMNS = 40
 MAX_CELL_CHARS = 40
 
-ROLES = ("group_label", "subtotal", "total", "blank")
+ROLES = ("group_label", "subtotal", "total", "breakdown", "blank")
 RETRIES = 1
 _SUMMARY_ROLES = ("subtotal", "total")
 
@@ -188,7 +189,7 @@ def _ollama_ask(model: str) -> AskFn:
 
 NOTICE_EXCLUDED = "table_rows_excluded"
 NOTICE_UNVERIFIED = "table_structure_unverified"
-_ROLE_LABELS = {"subtotal": "소계", "total": "총계", "blank": "빈 줄"}
+_ROLE_LABELS = {"subtotal": "소계", "total": "총계", "breakdown": "총액을 다시 나눈 줄", "blank": "빈 줄"}
 
 
 def notice(info: Any) -> tuple[str, str] | None:
@@ -215,7 +216,7 @@ def notice(info: Any) -> tuple[str, str] | None:
     if header and header[0] > 1:
         parts.append(f"원본 {_rows_text(header)}을 머리글로 읽고 그 위 줄은 제외했습니다.")
     excluded = info.get("excluded_rows") or {}
-    counted = [(role, rows) for role, rows in excluded.items() if role in ("subtotal", "total") and rows]
+    counted = [(role, rows) for role, rows in excluded.items() if role in ("subtotal", "total", "breakdown") and rows]
     if counted:
         what = ", ".join(f"{_ROLE_LABELS[role]} {len(rows)}행" for role, rows in counted)
         rows = sorted(r for _, rs in counted for r in rs)
@@ -322,7 +323,7 @@ Find the one main table and answer with JSON only, in exactly this shape:
   "last_column": "<letter of the table's last column>",
   "first_data_row": <first row after the header>,
   "last_data_row": <last row that belongs to the table, including any total rows at its end>,
-  "special_rows": [{"row": <n>, "role": "group_label" | "subtotal" | "total" | "blank"}],
+  "special_rows": [{"row": <n>, "role": "group_label" | "subtotal" | "total" | "breakdown" | "blank"}],
   "group_column_name": "<name for the group labels as a column, or empty>"
 }
 
@@ -330,6 +331,7 @@ Meaning of special_rows (list only rows between first_data_row and last_data_row
 - group_label: a row that only names the group the following records belong to (one cell filled, no values).
 - subtotal: a row that sums or averages the records of one group.
 - total: a row that sums or averages all records of the table.
+- breakdown: one of several rows that split the sum of the records above in another way, so their amounts are counted twice if kept.
 - blank: an empty row inside the table.
 Every other row inside the table is a record, even if some of its cells are empty.
 Rows above the header (titles, dates, units) and remarks or sign-off lines below the table are outside the table; do not list them.
@@ -442,6 +444,12 @@ def verify(s: Structure, grid: Grid) -> None:
             mismatch = _mismatch(grid, [row], covered, s.first_col, s.last_col)
             if mismatch is not None:
                 raise StructureError(f"{role}_does_not_add_up: R{row}{mismatch}")
+    for run in _breakdown_runs(s):
+        above = [r for r in records if r < run[0]]
+        near = _covered_rows(s, run[0], records)
+        mismatch = _mismatch(grid, run, above, s.first_col, s.last_col, mean=False)
+        if mismatch is not None and _mismatch(grid, run, near, s.first_col, s.last_col, mean=False) is not None:
+            raise StructureError(f"breakdown_does_not_add_up: R{run[0]}-R{run[-1]}{mismatch}")
 
     names = column_names(s, grid)
     for offset, name in enumerate(names):
@@ -453,6 +461,17 @@ def verify(s: Structure, grid: Grid) -> None:
 
 def _record_rows(s: Structure) -> list[int]:
     return [r for r in range(s.first_row, s.last_row + 1) if r not in s.roles]
+
+
+def _breakdown_runs(s: Structure) -> list[list[int]]:
+    """Neighbouring breakdown rows; only together do they repeat a sum."""
+    runs: list[list[int]] = []
+    for row in sorted(r for r, role in s.roles.items() if role == "breakdown"):
+        if runs and row == runs[-1][-1] + 1:
+            runs[-1].append(row)
+        else:
+            runs.append([row])
+    return runs
 
 
 def _covered_rows(s: Structure, row: int, records: list[int]) -> list[int]:
@@ -468,8 +487,8 @@ def _covered_rows(s: Structure, row: int, records: list[int]) -> list[int]:
     return [r for r in records if start <= r < row]
 
 
-def _mismatch(grid: Grid, rows: list[int], covered: list[int], first_col: int, last_col: int) -> str | None:
-    """None when `rows` together equal the sum or mean of `covered` in at least one column.
+def _mismatch(grid: Grid, rows: list[int], covered: list[int], first_col: int, last_col: int, *, mean: bool = True) -> str | None:
+    """None when `rows` together equal the sum (or the mean) of `covered` in at least one column.
 
     Otherwise what differs, for the message. A column of zeros adds up whatever the rows are, so
     it proves nothing; it counts only when no column holds anything else to compare.
@@ -484,7 +503,7 @@ def _mismatch(grid: Grid, rows: list[int], covered: list[int], first_col: int, l
         value, total = sum(shown), sum(numbers)
         if not any(shown) and not any(numbers):
             zeros_agree = True
-        elif _same(value, total) or _same(value, total / len(numbers)):
+        elif _same(value, total) or (mean and _same(value, total / len(numbers))):
             return None
         elif not differs:
             differs = (
