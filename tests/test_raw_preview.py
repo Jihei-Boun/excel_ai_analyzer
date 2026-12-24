@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import datetime as dt
+import sys
 
 import openpyxl
 from streamlit.testing.v1 import AppTest
@@ -53,7 +54,9 @@ def _page(path: str) -> None:
     preview.render_preview_section()
 
 
-def test_switching_the_view_shows_the_subtotal_row(tmp_path) -> None:
+def test_switching_the_view_shows_the_subtotal_row(tmp_path, monkeypatch) -> None:
+    # AppTest는 __main__을 화면 스크립트로 바꿔 둔다. 되돌리지 않으면 뒤 테스트의 작업용 프로세스가 그 스크립트를 다시 실행한다.
+    monkeypatch.setitem(sys.modules, "__main__", sys.modules["__main__"])
     page = AppTest.from_function(_page, args=(str(_workbook(tmp_path / "a.xlsx")),)).run()
     assert not page.exception
     assert len(page.dataframe[0].value) == 2
