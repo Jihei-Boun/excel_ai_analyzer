@@ -30,7 +30,7 @@ import pandas as pd
 
 from core import deadline
 from core.analysis import sandbox
-from core.constants import OLLAMA_NUM_CTX
+from core.constants import OLLAMA_NUM_CTX, OLLAMA_NUM_PREDICT
 from core.display import chart_draw
 from core.io.excel_loader import SOURCE_ATTRS_KEY
 
@@ -266,6 +266,14 @@ def _error_report(exc: Exception, code: str, tables: dict[str, pd.DataFrame]) ->
     return f"{CODE_ERROR} {message}{where}{scope}{made}\nColumns of the tables you can use:\n{cols}"
 
 
+class ReplyCutOff(Exception):
+    """모델의 답이 길이 한도에서 끊겼다. text는 끊기기 전까지의 글이다."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__(f"the reply was cut off at the length limit of {OLLAMA_NUM_PREDICT} tokens")
+        self.text = text
+
+
 def _parse_action(text: str) -> dict[str, Any]:
     text = text.strip()
     try:
@@ -316,6 +324,13 @@ def run(
             reply = chat(messages)
         except deadline.DeadlineExceeded:
             return RunResult(None, "", steps, "time limit")
+        except ReplyCutOff as exc:
+            # 끊긴 글은 앞부분만 남긴다. 되풀이한 글을 다 넣으면 다음 답이 쓸 자리가 줄어든다.
+            obs = f"ERROR: {exc}, so nothing was run."
+            steps.append(Step("invalid", {"raw": exc.text[:500]}, obs, time.time() - t0))
+            messages.append({"role": "assistant", "content": exc.text[:500]})
+            messages.append({"role": "user", "content": obs})
+            continue
         messages.append({"role": "assistant", "content": reply})
         try:
             act = _parse_action(reply)
@@ -420,7 +435,7 @@ def ollama_chat(model: str, base_url: str = "http://localhost:11434", timeout: i
             "model": model,
             "stream": False,
             "format": "json",
-            "options": {"temperature": 0, "num_ctx": OLLAMA_NUM_CTX},
+            "options": {"temperature": 0, "num_ctx": OLLAMA_NUM_CTX, "num_predict": OLLAMA_NUM_PREDICT},
             "messages": messages,
         }
         if think is not None:  # None이면 모델 기본값(qwen3는 켜짐)
@@ -432,7 +447,11 @@ def ollama_chat(model: str, base_url: str = "http://localhost:11434", timeout: i
                 raise deadline.DeadlineExceeded("the request's time limit was reached") from exc
             raise
         resp.raise_for_status()
-        return str(resp.json()["message"]["content"] or "")
+        data = resp.json()
+        content = str(data["message"]["content"] or "")
+        if data.get("done_reason") == "length":
+            raise ReplyCutOff(content)
+        return content
 
     return _chat
 
