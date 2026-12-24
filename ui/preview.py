@@ -2,9 +2,12 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
+import pandas as pd
 import streamlit as st
 
-from core.io.excel_loader import load_tabular
+from core.io.excel_loader import is_excel_path, load_tabular, read_sheet_as_is
 from core.io import table_structure
 from core.schema.quality import diagnose_dataframe, format_quality_summary, friendly_load_error
 from ui.display import for_preview_display, preview_column_labels, render_dataframe
@@ -14,6 +17,10 @@ from ui.file_state import (
     set_preview_file,
 )
 from ui.session_store import clear_selection_and_operation
+
+VIEW_TABLE = "계산에 쓰는 표"
+VIEW_RAW = "원본 그대로"
+PREVIEW_ROWS = 100
 
 
 def render_preview_section() -> None:
@@ -57,6 +64,19 @@ def render_preview_section() -> None:
 
     st.subheader("데이터 미리보기")
     _render_table_structure_notice(df)
+    path = meta.get("path")
+    if path and is_excel_path(path):
+        view = st.radio(
+            "미리보기 방식",
+            options=[VIEW_TABLE, VIEW_RAW],
+            horizontal=True,
+            key="preview_view",
+            help="계산에 쓰는 표는 머리글을 한 줄로 정리하고 소계·합계 행을 뺀 표입니다. "
+            "원본 그대로는 엑셀 시트의 칸을 그대로 보여 줍니다. 어느 쪽을 골라도 계산은 달라지지 않습니다.",
+        )
+        if view == VIEW_RAW:
+            _render_raw_sheet(path, meta.get("current_sheet") or 0)
+            return
     height = min(900, max(280, 38 * (min(len(df), 100) + 1)))
     display_df = for_preview_display(df.head(100) if len(df) > 100 else df)
     column_labels = preview_column_labels(list(display_df.columns))
@@ -75,6 +95,25 @@ def render_preview_section() -> None:
         st.caption(f"상위 100행만 표시합니다. (전체 {len(df):,}행)")
     _render_summary_cards(df)
     _render_quality_panel(df, label=meta["name"])
+
+
+def _render_raw_sheet(path: str, sheet_name: str | int) -> None:
+    """시트의 칸을 엑셀과 같은 행 번호·열 문자로 보여 준다. 화면 표시용이고 분석에는 쓰지 않는다."""
+    try:
+        raw = _cached_raw_sheet(path, sheet_name, Path(path).stat().st_mtime_ns)
+    except Exception as exc:  # noqa: BLE001
+        st.error(friendly_load_error(exc, path=str(path)))
+        return
+    shown = raw.head(PREVIEW_ROWS)
+    st.dataframe(shown, use_container_width=True, height=min(900, max(280, 38 * (len(shown) + 1))))
+    st.caption("왼쪽 숫자는 엑셀의 행 번호입니다. 병합된 칸의 값은 첫 칸에만 보입니다.")
+    if len(raw) > PREVIEW_ROWS:
+        st.caption(f"상위 {PREVIEW_ROWS}행만 표시합니다.")
+
+
+@st.cache_data(show_spinner=False, max_entries=16)
+def _cached_raw_sheet(path: str, sheet_name: str | int, modified: int) -> pd.DataFrame:
+    return read_sheet_as_is(path, sheet_name, rows=PREVIEW_ROWS + 1)
 
 
 def _render_preview_file_picker(files: list[dict]) -> None:

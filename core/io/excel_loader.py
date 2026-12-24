@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import datetime, time
 from pathlib import Path
 
 import pandas as pd
@@ -78,6 +79,30 @@ def _load_excel_heuristic(excel_path: Path, sheet_name: str | int) -> pd.DataFra
         df = _apply_merged_header_names(excel_path, sheet_name, df)
 
     return sanitize_dataframe(df)
+
+
+def read_sheet_as_is(path: str | Path, sheet_name: str | int = 0, *, rows: int | None = None) -> pd.DataFrame:
+    """시트의 칸을 정리하지 않고 글자로 읽는다 (화면에 원본을 보여 줄 때만 쓴다).
+
+    행 이름은 엑셀의 행 번호, 열 이름은 엑셀의 열 문자다. 빈 칸은 빈 글자이고, 'N/A' 같은 글자도 그대로 둔다.
+    """
+    from openpyxl.utils import get_column_letter
+
+    raw = pd.read_excel(path, sheet_name=sheet_name, header=None, nrows=rows, dtype=object, keep_default_na=False)
+    raw = raw.map(_shown_text)
+    raw.index = [int(i) + 1 for i in raw.index]
+    raw.columns = [get_column_letter(int(c) + 1) for c in raw.columns]
+    return raw
+
+
+def _shown_text(value: object) -> str:
+    if value is None or value is pd.NaT or (isinstance(value, float) and value != value):
+        return ""
+    if isinstance(value, float) and value.is_integer():
+        return str(int(value))
+    if isinstance(value, datetime) and value.time() == time():
+        return value.date().isoformat()
+    return str(value)
 
 
 def load_csv(path: str | Path, *, encoding: str | None = None) -> pd.DataFrame:
