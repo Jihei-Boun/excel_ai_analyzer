@@ -36,8 +36,9 @@ def ask(
     book(원본 통합문서 바이트)을 주면 모델이 그 사본을 고칠 수 있다 (transform)."""
     if not question.strip():
         raise ValueError("질문을 입력해 주세요.")
-    table, text, meta = step_engine.answer_for_app(
-        source, question, chat or step_engine.ollama_chat(model, base_url), book=book
-    )
+    if chat is None:
+        # 분석은 생각을 꺼도 정답 수가 같고 3배 빨랐다 (12-24, 380문항). 편집은 틀린 답이 늘어(26문항 중 9 → 15) 모델 기본값에 맡긴다.
+        chat = step_engine.ollama_chat(model, base_url, think=False if book is None else None)
+    table, text, meta = step_engine.answer_for_app(source, question, chat, book=book)
     edited = meta.pop("edited_book", None)
     return Answer(text=text, table=table, meta=meta, book=edited)
