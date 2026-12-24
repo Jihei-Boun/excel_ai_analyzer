@@ -439,8 +439,9 @@ def verify(s: Structure, grid: Grid) -> None:
     for row, role in s.roles.items():
         if role in _SUMMARY_ROLES:
             covered = _covered_rows(s, row, records)
-            if not _summarises(grid, row, covered, s.first_col, s.last_col):
-                raise StructureError(f"{role}_does_not_add_up: R{row}")
+            mismatch = _mismatch(grid, [row], covered, s.first_col, s.last_col)
+            if mismatch is not None:
+                raise StructureError(f"{role}_does_not_add_up: R{row}{mismatch}")
 
     names = column_names(s, grid)
     for offset, name in enumerate(names):
@@ -467,21 +468,30 @@ def _covered_rows(s: Structure, row: int, records: list[int]) -> list[int]:
     return [r for r in records if start <= r < row]
 
 
-def _summarises(grid: Grid, row: int, covered: list[int], first_col: int, last_col: int) -> bool:
-    if not covered:
-        return False
+def _mismatch(grid: Grid, rows: list[int], covered: list[int], first_col: int, last_col: int) -> str | None:
+    """None when `rows` together equal the sum or mean of `covered` in at least one column.
+
+    Otherwise what differs, for the message. A column of zeros adds up whatever the rows are, so
+    it proves nothing; it counts only when no column holds anything else to compare.
+    """
+    differs = ""
+    zeros_agree = False
     for col in range(first_col, last_col + 1):
-        value = _amount(grid.get(row, col))
-        if value is None:
-            continue
+        shown = [n for n in (_amount(grid.get(r, col)) for r in rows) if n is not None]
         numbers = [n for n in (_amount(grid.get(r, col)) for r in covered) if n is not None]
-        if not numbers:
+        if not shown or not numbers:
             continue
-        total = sum(numbers)
-        mean = total / len(numbers)
-        if _same(value, total) or _same(value, mean):
-            return True
-    return False
+        value, total = sum(shown), sum(numbers)
+        if not any(shown) and not any(numbers):
+            zeros_agree = True
+        elif _same(value, total) or _same(value, total / len(numbers)):
+            return None
+        elif not differs:
+            differs = (
+                f" (column {get_column_letter(col)}: {value:.15g}, but the {len(numbers)} numbers in "
+                f"R{covered[0]}-R{covered[-1]} that are records add up to {total:.15g})"
+            )
+    return None if zeros_agree and not differs else differs
 
 
 def _same(a: float, b: float) -> bool:
