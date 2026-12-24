@@ -19,6 +19,7 @@ class Answer:
     text: str
     table: pd.DataFrame | None = None
     meta: dict[str, Any] = field(default_factory=dict)
+    book: bytes | None = None  # 모델이 고친 통합문서 사본 (book을 줬고 edit가 받아들여졌을 때만)
 
 
 def ask(
@@ -28,11 +29,15 @@ def ask(
     model: str,
     base_url: str,
     chat: Callable[[list[dict[str, str]]], str] | None = None,
+    book: bytes | None = None,
 ) -> Answer:
-    """표 하나 또는 여러 개에 대한 질문에 답한다. chat을 주면 그 함수로 모델을 부른다 (테스트용)."""
+    """표 하나 또는 여러 개에 대한 질문에 답한다. chat을 주면 그 함수로 모델을 부른다 (테스트용).
+
+    book(원본 통합문서 바이트)을 주면 모델이 그 사본을 고칠 수 있다 (transform)."""
     if not question.strip():
         raise ValueError("질문을 입력해 주세요.")
     table, text, meta = step_engine.answer_for_app(
-        source, question, chat or step_engine.ollama_chat(model, base_url)
+        source, question, chat or step_engine.ollama_chat(model, base_url), book=book
     )
-    return Answer(text=text, table=table, meta=meta)
+    edited = meta.pop("edited_book", None)
+    return Answer(text=text, table=table, meta=meta, book=edited)

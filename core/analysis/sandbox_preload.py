@@ -15,6 +15,7 @@ import pkgutil
 import warnings
 
 import numpy
+import openpyxl
 import pandas
 
 _SKIP_PARTS = {"__main__", "tests", "conftest", "f2py", "distutils", "_pyinstaller"}
@@ -32,5 +33,6 @@ def _import_all(package) -> None:
             pass
 
 
-for _package in (numpy, pandas):
+# openpyxl: 사본 편집(run_edit)에서 통합문서를 열고 저장할 때 쓴다.
+for _package in (numpy, pandas, openpyxl):
     _import_all(_package)

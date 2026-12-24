@@ -15,7 +15,8 @@ import pytest
 from openpyxl import Workbook, load_workbook
 
 from core.application.contracts import CLI_EXIT_CODES
-from core.application.transform import sheet_title, transform_excel
+from core.application.transform import change_warnings, sheet_title, transform_excel
+from core.editing import recalc
 from core.io import table_structure
 
 
@@ -110,6 +111,87 @@ def test_answer_table_is_added_as_a_new_sheet_on_a_copy(tmp_path: Path, fake_mod
     # 엔진은 모든 시트를 시트 이름으로 받는다.
     first = seen[0][-1]["content"]
     assert '"명단"' in first and '"메모"' in first
+
+
+def test_edit_changes_the_copy_and_lists_the_changed_cells(tmp_path: Path, fake_model) -> None:
+    edit = {"action": "edit", "why": "나의 점수", "code": "book['명단']['C4'] = 95"}
+    seen = fake_model([edit, {"action": "answer", "note": "나의 점수를 바꿨습니다."}])
+    source = _book(tmp_path / "명단.xlsx")
+    before = _sha(source)
+    response = transform_excel(_request(source, _out(tmp_path), "나의 점수를 95로 고쳐줘"))
+
+    assert response["status"] == "success", response
+    assert _sha(source) == before
+    assert "new_sheet" not in response["data"]
+    copy = load_workbook([a for a in response["artifacts"] if a["kind"] == "workbook"][0]["path"])
+    assert copy.sheetnames == ["명단", "메모"]
+    assert copy["명단"]["C4"].value == 95
+    assert copy["명단"]["A1"].font.bold is True
+    assert response["data"]["preview_records"] == [{"sheet": "명단", "cell": "C4", "before": 90, "after": 95, "value": None}]
+    # 계약 1.0 그대로, 코드가 계산한 차이를 data.changes로 더 준다 (막는 사실 목록 같은 내부 칸은 빠진다).
+    assert response["contract_version"] == "1.0"
+    changes = response["data"]["changes"]
+    assert changes["count"] == 1 and changes["truncated"] is False
+    assert changes["cells"] == [{"sheet": "명단", "cell": "C4", "before": 90, "after": 95}]
+    assert changes["merges_removed"] == [] and changes["rows_and_columns"] == []
+    assert "problems" not in changes and "style_changes" not in changes
+    json.dumps(response)
+    # 이 파일에는 수식이 없다.
+    assert "formula_values_not_stored" not in [w["code"] for w in response["warnings"]]
+    # 모델은 edit 뒤에 코드가 계산한 차이를 본다.
+    assert "명단!C4: 90 -> 95" in seen[-1][-1]["content"]
+    assert "action\": \"edit\"" in seen[0][0]["content"] or '"action": "edit"' in seen[0][0]["content"]
+
+
+def test_edit_response_says_when_the_copy_was_not_recalculated(
+    tmp_path: Path, fake_model, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(recalc, "recalculate", lambda *_a, **_k: None)  # LibreOffice가 없는 환경
+    edit = {"action": "edit", "code": "book['명단']['C4'] = 95"}
+    fake_model([edit, {"action": "answer", "note": "고쳤습니다."}])
+    response = transform_excel(_request(_book(tmp_path / "명단.xlsx"), _out(tmp_path), "나의 점수를 95로"))
+    assert response["status"] == "success", response
+    assert response["data"]["changes"]["recalculated"] is False
+    assert "recalc_unavailable" in [w["code"] for w in response["warnings"]]
+
+
+def test_copy_with_formulas_warns_that_their_values_are_not_stored(tmp_path: Path, fake_model) -> None:
+    """openpyxl로 저장한 사본은 수식 칸의 값을 남기지 않는다. 새 시트만 붙여도 원래 수식이 그렇다."""
+    source = _book(tmp_path / "명단.xlsx")
+    book = load_workbook(source)
+    book["명단"]["C6"] = "=SUM(C3:C5)"
+    book.save(source)
+    fake_model([PICK, {"action": "answer", "table": "영업 명단", "note": "뽑았습니다."}])
+    response = transform_excel(_request(source, _out(tmp_path)))
+    assert response["status"] == "success", response
+    assert "changes" not in response["data"]  # 편집이 없으면 차이도 없다
+    assert "formula_values_not_stored" in [w["code"] for w in response["warnings"]]
+
+
+def test_truncated_change_list_is_a_warning() -> None:
+    codes = [w.code for w in change_warnings({"recalculated": True, "truncated": True, "count": 250, "cells": [{}] * 200})]
+    assert codes == ["changes_truncated"]
+    assert change_warnings({"recalculated": True, "truncated": False}) == []
+
+
+def test_edit_that_adds_a_chart_is_not_kept(tmp_path: Path, fake_model) -> None:
+    chart = {
+        "action": "edit",
+        "code": "from openpyxl.chart import BarChart, Reference\nws = book['명단']\nc = BarChart()\n"
+        "c.add_data(Reference(ws, min_col=3, min_row=2, max_row=5))\nws.add_chart(c, 'E2')",
+    }
+    seen = fake_model([chart, {"action": "ask", "message": "차트는 넣을 수 없습니다."}])
+    out = _out(tmp_path)
+    response = transform_excel(_request(_book(tmp_path / "명단.xlsx"), out, "차트 넣어줘"))
+    assert "This edit was not kept" in seen[-1][-1]["content"]
+    assert response["status"] == "cannot_plan"
+    assert list(out.iterdir()) == []
+
+
+def test_answer_without_table_or_edit_is_refused(tmp_path: Path, fake_model) -> None:
+    seen = fake_model([{"action": "answer", "note": "했습니다."}, {"action": "ask", "message": "무엇을 바꿀까요?"}])
+    transform_excel(_request(_book(tmp_path / "명단.xlsx"), _out(tmp_path), "바꿔줘"))
+    assert seen[-1][-1]["content"] == "ERROR: no table was named and the copy has no edit."
 
 
 def test_response_warns_when_a_sheet_layout_could_not_be_verified(

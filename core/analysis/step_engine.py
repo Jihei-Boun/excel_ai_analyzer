@@ -9,6 +9,7 @@
       code 안에서 tables[...] 로 표를 읽고, 마지막에 result 에 DataFrame 을 넣는다.
   {"action": "answer", "table": "<이름>", "note": "..."}
   {"action": "ask", "message": "..."}   되묻기·자료 없음: 표 없이 사용자에게 할 말만 돌려준다.
+  {"action": "edit", "why": "...", "code": "..."}   통합문서 사본 고치기 (transform일 때만, EDIT_PROMPT)
 
 코드가 하는 일은 실행과 사실 확인(행 수 변화, 빈 결과, 오류)을 알려 주는 것뿐이다.
 """
@@ -73,6 +74,27 @@ SEVERAL_TABLES = "The first message lists the tables you start with and says wha
 SYSTEM_PROMPT = _PROMPT.replace("<<TABLES>>", ONE_TABLE)
 SEVERAL_TABLES_PROMPT = _PROMPT.replace("<<TABLES>>", SEVERAL_TABLES)
 
+# 사본을 고칠 수 있을 때(transform)만 덧붙인다. 분석 질문의 지시문은 그대로다.
+# 행동이 무엇을 하는지, 무엇을 돌려받는지만 적는다 (2단계 설계 3.1~3.3).
+_EDIT = """
+
+This request may ask you to change the workbook. One more action does that:
+{"action": "edit", "why": "<what this step changes>", "code": "<python>"}
+- It runs the code on a copy of the source workbook. The source file is never changed.
+- In the code, `book` is the copy as an openpyxl Workbook with the source's sheet names; `tables`, `pd`
+  and `np` are available too. Rows and columns are numbered from 1 as in Excel; in a raw cell table,
+  row 0 is sheet row 1 and column 0 is column A.
+- Edits build on the same copy, one after another. insert_rows, delete_rows, insert_cols and
+  delete_cols move formula references and merged ranges the way Excel does.
+- After each edit you see what now differs from the original, computed by the app: cells, rows and
+  columns, merges, sheets, recalculated formula values and new formula errors.
+- The copy can take values, formulas, rows, columns, merges and sheets. Charts, images, conditional
+  formatting, data validation, macros and formatting (font, fill, border) cannot be changed or added;
+  an edit that does so is not kept.
+- {"action": "answer", "note": "..."} ends with the edited copy as the result.
+  With "table" as well, that table is also added to the copy as a new sheet named after it."""
+EDIT_PROMPT = SEVERAL_TABLES_PROMPT + _EDIT
+
 
 
 CODE_ERROR = "ERROR while running the code:"  # 코드가 실패한 단계의 관찰은 이 말로 시작한다
@@ -94,6 +116,8 @@ class RunResult:
     stopped: str = ""
     chart: dict[str, Any] | None = None  # 모델이 답과 함께 고른 차트 (답 표의 열로 그린다)
     chart_problem: str | None = None  # 차트를 그릴 수 없었던 이유. 답은 그대로 낸다.
+    book: bytes | None = None  # 고친 사본 (받아들인 edit가 있을 때만)
+    changes: Any = None  # 원본과 고친 사본의 차이 (core.editing.changes.Changes)
 
 
 def shown_table(df: pd.DataFrame) -> pd.DataFrame:
@@ -175,6 +199,47 @@ def _run_python(code: str, tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     return sandbox.run_code(code, tables, timeout=math.ceil(deadline.cap(sandbox.TIMEOUT_SECONDS)))
 
 
+def _run_edit(code: str, tables: dict[str, pd.DataFrame], book: bytes) -> tuple[bytes, list[dict[str, Any]]]:
+    return sandbox.run_edit(code, tables, book, timeout=math.ceil(deadline.cap(sandbox.TIMEOUT_SECONDS)))
+
+
+class _Copy:
+    """transform의 사본. edit마다 원본과 비교해 차이를 사실로 만든다 (core.editing.changes)."""
+
+    def __init__(self, original: bytes) -> None:
+        self.original = original
+        self.book = original
+        self.moves: list[dict[str, Any]] = []
+        self.changes: Any = None
+        self.edits = 0
+        self._original_values: bytes | None = None
+        self._recalculated_original = False
+
+    def _recalculate(self, data: bytes) -> bytes | None:
+        from core.editing import recalc
+
+        return recalc.recalculate(data, timeout=math.ceil(deadline.cap(recalc.TIMEOUT_SECONDS)))
+
+    def apply(self, edited: bytes, moves: list[dict[str, Any]]) -> str:
+        from core.editing.changes import compare, describe
+
+        if not self._recalculated_original:
+            self._original_values = self._recalculate(self.original)
+            self._recalculated_original = True
+        all_moves = self.moves + moves
+        values = self._recalculate(edited) if self._original_values is not None else None
+        changes = compare(
+            self.original, edited, all_moves, original_values=self._original_values, edited_values=values
+        )
+        text = describe(changes)
+        if changes.problems:
+            # 막는 사실이 있으면 이 edit를 사본에 남기지 않는다. 무엇이 어긋났는지만 알린다.
+            return text + "\nThis edit was not kept: the copy is as it was before this step."
+        self.book, self.moves, self.changes = edited, all_moves, changes
+        self.edits += 1
+        return text
+
+
 def _error_report(exc: Exception, code: str, tables: dict[str, pd.DataFrame]) -> str:
     """오류와 함께 실패한 코드 줄, 그 시점 표들의 열 이름을 돌려준다."""
     if isinstance(exc, sandbox.CodeError):  # 이미 "KeyError: '열'" 형태로 와 있다
@@ -223,15 +288,21 @@ def run(
     max_steps: int = MAX_STEPS,
     on_step: Callable[[Step], None] | None = None,
     notes: dict[str, str] | None = None,
+    book: bytes | None = None,
 ) -> RunResult:
+    """book(원본 통합문서 바이트)을 주면 edit 행동으로 그 사본을 고칠 수 있다 (transform)."""
     tables = dict(tables)
+    copy = _Copy(book) if book is not None else None
     notes = notes or {}  # 설명이 있으면 표 목록은 첫 메시지에, 없으면 지시문에 (표 하나: "표", "원본_셀")
     intro = [f"Question: {question}", "", "Starting tables:"]
     for name, df in tables.items():
         intro.append(f'--- "{name}": {notes[name]} ---' if notes.get(name) else f'--- "{name}" ---')
         intro.append(_preview(df, "all" if len(df) <= 60 else PREVIEW_ROWS))
+    system = EDIT_PROMPT if copy else (SEVERAL_TABLES_PROMPT if notes else SYSTEM_PROMPT)
+    if copy and not notes:
+        raise ValueError("editing needs the tables described in the first message (notes)")
     messages = [
-        {"role": "system", "content": SEVERAL_TABLES_PROMPT if notes else SYSTEM_PROMPT},
+        {"role": "system", "content": system},
         {"role": "user", "content": "\n".join(intro)},
     ]
     steps: list[Step] = []
@@ -261,8 +332,17 @@ def run(
             if on_step:
                 on_step(steps[-1])
             return RunResult(None, str(act.get("message") or ""), steps, "asked")
+        if kind == "answer" and copy and copy.edits and not act.get("table"):
+            # 고친 사본이 답이다. 사용자에게 보이는 변경 목록은 코드가 계산한 것이다.
+            steps.append(Step(kind, act, "final", time.time() - t0))
+            return RunResult(None, str(act.get("note") or ""), steps, "edited", book=copy.book, changes=copy.changes)
         if kind == "answer":
             name = str(act.get("table"))
+            if copy and not act.get("table") and not copy.edits:
+                obs = "ERROR: no table was named and the copy has no edit."
+                steps.append(Step(kind, act, obs, time.time() - t0))
+                messages.append({"role": "user", "content": obs})
+                continue
             if name not in tables:
                 obs = f"ERROR: no table named {name!r}. Tables: {list(tables)}"
                 steps.append(Step(kind, act, obs, time.time() - t0))
@@ -274,9 +354,10 @@ def run(
             problem = chart_draw.check(chart, shown_table(tables[name])) if chart else None
             steps.append(Step(kind, act, "final", time.time() - t0))
             note = str(act.get("note") or "")
+            edited = {"book": copy.book, "changes": copy.changes} if copy and copy.edits else {}
             if problem:
-                return RunResult(tables[name], note, steps, "answered", None, problem)
-            return RunResult(tables[name], note, steps, "answered", chart)
+                return RunResult(tables[name], note, steps, "answered", None, problem, **edited)
+            return RunResult(tables[name], note, steps, "answered", chart, **edited)
 
         if kind == "look":
             name = str(act.get("table"))
@@ -313,6 +394,15 @@ def run(
                     obs += "\nThis is the same error as your previous step. Do not repeat that code; inspect the data (look) or take a different approach."
                 # 알림을 붙이기 전 보고와 비교한다. 붙인 뒤의 문장과 비교하면 같은 오류가 한 번 건너 한 번만 잡힌다.
                 last_error = report
+        elif kind == "edit" and copy:
+            code = str(act.get("code") or "")
+            try:
+                edited, moves = _run_edit(code, tables, copy.book)
+                obs = copy.apply(edited, moves)
+            except deadline.DeadlineExceeded:
+                return RunResult(None, "", steps, "time limit")
+            except Exception as exc:  # noqa: BLE001
+                obs = _error_report(exc, code, tables) + "\nThe copy is as it was before this step."
         else:
             obs = f"ERROR: unknown action {kind!r}."
         steps.append(Step(kind, act, obs, time.time() - t0))
@@ -347,6 +437,12 @@ def ollama_chat(model: str, base_url: str = "http://localhost:11434", timeout: i
     return _chat
 
 
+def changed_cells(changes: Any) -> pd.DataFrame:
+    """코드가 계산한 바뀐 칸 목록 (사용자에게 보이는 결과 표)."""
+    columns = ["sheet", "cell", "before", "after", "value"]
+    return pd.DataFrame([{key: item.get(key) for key in columns} for item in changes.cells], columns=columns)
+
+
 NOT_FOUND_REPLY = "단계 한도 안에 답을 찾지 못했습니다. 질문을 더 구체적으로 바꿔 다시 물어봐 주세요."
 TIME_LIMIT_REPLY = "시간 제한 안에 답을 내지 못했습니다. 질문을 나누거나 시간 제한을 늘려 다시 시도해 주세요."
 
@@ -355,10 +451,18 @@ def answer_for_app(
     source: Source,
     question: str,
     chat: Callable[[list[dict[str, str]]], str],
+    *,
+    book: bytes | None = None,
 ) -> tuple[pd.DataFrame | None, str, dict[str, Any]]:
-    """표 하나(DataFrame) 또는 여러 개([(이름, DataFrame)])에 대한 질문에 답한다. (결과 표, 답변 문장, meta)."""
+    """표 하나(DataFrame) 또는 여러 개([(이름, DataFrame)])에 대한 질문에 답한다. (결과 표, 답변 문장, meta).
+
+    book(원본 통합문서 바이트)을 주면 모델이 그 사본을 고칠 수 있다. 고쳤으면 meta["edited_book"]에
+    사본 바이트, meta["changes"]에 코드가 계산한 차이가 있고, 결과 표는 바뀐 칸 목록이다."""
     tables, notes = start(source)
-    res = run(question, tables, chat, notes=notes)
+    if book is not None and not notes:  # edit 지시문은 표 설명이 첫 메시지에 있는 쪽에 붙는다
+        name = next(iter(tables))
+        notes = {key: (RAW_NOTE + f' (same sheet as "{name}")' if key != name else READ_NOTE) for key in tables}
+    res = run(question, tables, chat, notes=notes, book=book)
     code = "\n\n".join(
         f"# {s.detail.get('why') or s.detail.get('save_as') or ''}\n{s.detail.get('code')}".strip()
         for s in res.steps
@@ -374,6 +478,18 @@ def answer_for_app(
     }
     if code:
         meta["code"] = code
+    edit_code = "\n\n".join(
+        f"# {s.detail.get('why') or ''}\n{s.detail.get('code')}".strip()
+        for s in res.steps
+        if s.action == "edit" and s.detail.get("code")
+    )
+    if edit_code:
+        meta["edit_code"] = edit_code
+    if res.book is not None:
+        meta["edited_book"] = res.book
+        meta["changes"] = res.changes.to_dict()
+    if res.stopped == "edited":
+        return changed_cells(res.changes), res.note or "통합문서 사본을 고쳤습니다.", meta
     if res.stopped == "answered" and res.answer is not None:
         table = shown_table(res.answer)
         reply = res.note or "분석 결과입니다."
